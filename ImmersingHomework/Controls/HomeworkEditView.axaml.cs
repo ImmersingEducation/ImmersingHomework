@@ -161,8 +161,9 @@ public partial class HomeworkEditView : UserControl
             var homework = StorageService.Load(_date) ?? new Homework(_date, []);
             // 修改现有作业时原位替换，保持它在 HomeworkItems 中的位置不变；
             // 原作业项已不存在（例如文件被外部修改）时退化为追加。
+            // 新增作业时按设置中的科目顺序插入，避免新科目总是落在末尾。
             if (isNew || !homework.ReplaceHomeworkItem(item))
-                homework.AddHomeworkItem(item);
+                homework.AddHomeworkItem(item, AppSettings.Instance.Subjects);
 
             // 保存前把同一科目的作业项聚到一起，但保持科目当前的先后顺序，
             // 这样用户在拖拽模式中调整的科目位置不会被编辑操作打乱。

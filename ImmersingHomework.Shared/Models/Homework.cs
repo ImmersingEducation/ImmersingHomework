@@ -25,6 +25,48 @@ public class Homework
         HomeworkItems.Add(homeworkItem);
     }
 
+    /// <summary>
+    /// 添加作业项，并按 <paramref name="subjectOrder"/> 为新科目选择插入位置。
+    /// 已存在的科目追加到该科目最后一个作业项之后；新科目插入到第一个在
+    /// <paramref name="subjectOrder"/> 中排得更靠后的科目之前，不在其中的科目排在最后。
+    /// </summary>
+    public void AddHomeworkItem(HomeworkItem homeworkItem, IEnumerable<string> subjectOrder)
+    {
+        _logger.Information("添加作业项，科目: {Subject}", homeworkItem.Subject);
+        HomeworkItems.Insert(FindHomeworkItemInsertIndex(homeworkItem.Subject, subjectOrder), homeworkItem);
+    }
+
+    private int FindHomeworkItemInsertIndex(string subject, IEnumerable<string> subjectOrder)
+    {
+        var subjectRanks = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var orderedSubject in subjectOrder)
+        {
+            if (!string.IsNullOrEmpty(orderedSubject) && !subjectRanks.ContainsKey(orderedSubject))
+                subjectRanks[orderedSubject] = subjectRanks.Count;
+        }
+
+        var newSubjectRank = GetSubjectRank(subject, subjectRanks);
+
+        // 已有该科目时追加到它最后一个作业项之后，让同一科目的作业保持聚在一起。
+        for (var i = HomeworkItems.Count - 1; i >= 0; i--)
+        {
+            if (string.Equals(HomeworkItems[i].Subject, subject, StringComparison.Ordinal))
+                return i + 1;
+        }
+
+        // 新科目插入到第一个在预设顺序中排在它之后的科目之前。
+        for (var i = 0; i < HomeworkItems.Count; i++)
+        {
+            if (GetSubjectRank(HomeworkItems[i].Subject, subjectRanks) > newSubjectRank)
+                return i;
+        }
+
+        return HomeworkItems.Count;
+    }
+
+    private static int GetSubjectRank(string? subject, Dictionary<string, int> subjectRanks) =>
+        subject is not null && subjectRanks.TryGetValue(subject, out var rank) ? rank : int.MaxValue;
+
     public void RemoveHomeworkItem(HomeworkItem homeworkItem)
     {
         _logger.Information("移除作业项，ID: {Id}", homeworkItem.Id);
