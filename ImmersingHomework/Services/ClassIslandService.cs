@@ -36,12 +36,25 @@ public class ClassIslandService : IClassIslandService
 
         _client.JsonIpcProvider.AddNotifyHandler(IpcRoutedNotifyIds.OnBreakingTimeNotifyId, () =>
         {
+            if (!AppSettings.Instance.RemindHomeworkAssignmentAfterClass.Value) return;
+
             var lessonsService = _client.Provider.CreateIpcProxy<IPublicLessonsService>(_client.PeerProxy);
-            if (!AppSettings.Instance.RemindHomeworkAssignmentAfterClass.Value
-                || GetPreviousClassSubject() is null
-                || AppSettings.Instance.RemindEnableSubjects.Contains(GetPreviousClassSubject()?.Name ?? "")
-                || (!AppSettings.Instance.RemindWhenDoublePeriod.Value && GetPreviousClassSubject() == lessonsService.NextClassSubject)) return;
-            _logger.Information("收到课间通知（OnBreakingTime）");
+            var previousSubject = GetPreviousClassSubject();
+            if (previousSubject is null) return;
+
+            // 指定提醒科目：列表为空表示不限制；勾选后只提醒勾选的科目
+            var enabledSubjects = AppSettings.Instance.RemindEnableSubjects;
+            var hasSubjectFilter = enabledSubjects.Any(s => !string.IsNullOrWhiteSpace(s));
+            if (hasSubjectFilter
+                && !enabledSubjects.Any(s => IsSameSubjectName(s, previousSubject.Name))) return;
+
+            // 连堂：Subject 未重写 Equals，且 IPC 每次返回新实例，只能按名称判断
+            var nextSubject = lessonsService.NextClassSubject;
+            if (!AppSettings.Instance.RemindWhenDoublePeriod.Value
+                && nextSubject is not null
+                && IsSameSubjectName(previousSubject.Name, nextSubject.Name)) return;
+
+            _logger.Information("收到课间通知（OnBreakingTime），上一节课：{Subject}", previousSubject.Name);
             RemindHomeworkAssignmentAfterClass();
         });
         _client.JsonIpcProvider.AddNotifyHandler(IpcRoutedNotifyIds.OnAfterSchoolNotifyId, async () =>
@@ -64,8 +77,8 @@ public class ClassIslandService : IClassIslandService
     private void CloseHomeworkOnFirstClass()
     {
         var lessonsService = _client.Provider.CreateIpcProxy<IPublicLessonsService>(_client.PeerProxy);
-        var layoutItems = lessonsService.CurrentClassPlan?.TimeLayout?.Layouts;
-        var firstClassLayoutItem = layoutItems?.FirstOrDefault(i => i.TimeType == 0);
+        var firstClassLayoutItem = GetCurrentTimeLayout(lessonsService)?.Layouts
+            .FirstOrDefault(i => i.TimeType == 0);
         if (firstClassLayoutItem is null)
         {
             _logger.Warning("未找到第一节课的时间布局项，无法判断上课时间");
@@ -95,9 +108,8 @@ public class ClassIslandService : IClassIslandService
 
     private void RemindHomeworkAssignmentAfterClass()
     {
-        var lessonService = _client.Provider.CreateIpcProxy<IPublicLessonsService>(_client.PeerProxy);
-        if (GetPreviousClassSubject() == lessonService.NextClassSubject) return;
-        ((App)Application.Current!).OpenHomeworkAssignmentRemindWindow();
+        // 是否连堂已在通知处理程序中统一判断，这里不要重复判断
+        (Application.Current as App)?.OpenHomeworkAssignmentRemindWindow();
     }
 
     public List<string> GetSubjects()
@@ -109,8 +121,11 @@ public class ClassIslandService : IClassIslandService
         }
         
         var profileService = _client.Provider.CreateIpcProxy<IPublicProfileService>(_client.PeerProxy);
-        var subjects = profileService.Profile.Subjects.Select(s => s.Value.Name)
-            .Distinct().ToList();
+        var subjects = profileService.Profile.Subjects
+            .Select(s => s.Value.Name?.Trim() ?? string.Empty)
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
         _logger.Information("获取到 {Count} 个科目", subjects.Count);
         return subjects;
     }
@@ -124,8 +139,8 @@ public class ClassIslandService : IClassIslandService
         }
         
         var lessonsService = _client.Provider.CreateIpcProxy<IPublicLessonsService>(_client.PeerProxy);
-        var layoutItems = lessonsService.CurrentClassPlan?.TimeLayout?.Layouts;
-        var firstClassLayoutItem = layoutItems?.FirstOrDefault(i => i.TimeType == 0);
+        var firstClassLayoutItem = GetCurrentTimeLayout(lessonsService)?.Layouts
+            .FirstOrDefault(i => i.TimeType == 0);
         if (firstClassLayoutItem is null)
         {
             _logger.Warning("未找到第一节课的时间布局项，无法判断当前时间是否在第一节课前");
@@ -136,6 +151,34 @@ public class ClassIslandService : IClassIslandService
         _logger.Information("判断当前时间是否在第一节课前：{Result}（当前时间 {Current}，第一节课开始时间 {StartTime}）",
             result, span, firstClassLayoutItem.StartTime);
         return result;
+    }
+
+    /// <summary>
+    /// 通过 Profile 获取当前课表对应的时间表。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="ClassPlan.TimeLayout"/> 是只读计算属性，且被标记为 System.Text.Json 的
+    /// <c>JsonIgnore</c>；IPC 使用 Newtonsoft.Json 序列化，反序列化后该属性可能为 null，
+    /// 因此统一从 <see cref="Profile.TimeLayouts"/> 获取。
+    /// </remarks>
+    private TimeLayout? GetCurrentTimeLayout(IPublicLessonsService lessonsService)
+    {
+        var currentPlan = lessonsService.CurrentClassPlan;
+        if (currentPlan is null) return null;
+
+        var profileService = _client.Provider.CreateIpcProxy<IPublicProfileService>(_client.PeerProxy);
+        return profileService.Profile.TimeLayouts.TryGetValue(currentPlan.TimeLayoutId, out var layout)
+            ? layout
+            : null;
+    }
+
+    private static bool IsSameSubjectName(string? left, string? right)
+    {
+        var leftName = left?.Trim();
+        var rightName = right?.Trim();
+        return !string.IsNullOrEmpty(leftName)
+               && !string.IsNullOrEmpty(rightName)
+               && string.Equals(leftName, rightName, StringComparison.OrdinalIgnoreCase);
     }
 
     public Subject? GetPreviousClassSubject()
