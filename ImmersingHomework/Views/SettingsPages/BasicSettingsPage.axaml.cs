@@ -1,10 +1,12 @@
 using System;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Color = Avalonia.Media.Color;
+using FluentAvalonia.UI.Controls;
 using ImmersingHomework.Enums;
 using ImmersingHomework.Helper;
 using ImmersingHomework.Models;
@@ -16,6 +18,10 @@ namespace ImmersingHomework.Views.SettingsPages;
 public partial class BasicSettingsPage : UserControl
 {
     private readonly ILogger _logger = Log.ForContext<BasicSettingsPage>();
+
+    /// <summary>Refresh 期间设置 ComboBox 会触发 SelectionChanged，用它避免误弹重启提示。</summary>
+    private bool _isRefreshingAntiPopupLevel;
+
     public BasicSettingsPage()
     {
         _logger.Debug("BasicSettingsPage 初始化");
@@ -37,6 +43,17 @@ public partial class BasicSettingsPage : UserControl
         ThemeModeComboBox.SelectedIndex = Convert.ToInt32(AppSettings.Instance.ThemeMode.Value);
         RefreshThemeAccentColor();
         TeachingSecurityModeComboBox.SelectedIndex = Convert.ToInt32(AppSettings.Instance.TeachingSecurityMode.Value);
+
+        _isRefreshingAntiPopupLevel = true;
+        try
+        {
+            AntiPopupLevelComboBox.IsEnabled = OperatingSystem.IsWindows();
+            AntiPopupLevelComboBox.SelectedIndex = (int)AppSettings.Instance.AntiPopupLevel.Value;
+        }
+        finally
+        {
+            _isRefreshingAntiPopupLevel = false;
+        }
     }
 
     private void LaunchAtStartupSwitch_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
@@ -117,4 +134,53 @@ public partial class BasicSettingsPage : UserControl
             AppSettings.Instance.TeachingSecurityMode.Value = mode;
         }
     }
+
+    private async void AntiPopupLevelComboBox_OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (AntiPopupLevelComboBox.SelectedIndex < 0)
+            return;
+
+        var level = (AntiPopupLevel)AntiPopupLevelComboBox.SelectedIndex;
+        var changed = AppSettings.Instance.AntiPopupLevel.Value != level;
+
+        if (changed)
+        {
+            _logger.Information("反弹窗拦截档位变更: {Level}", level);
+            AppSettings.Instance.AntiPopupLevel.Value = level;
+        }
+
+        // Refresh 期间同步选中项也会触发本事件，此时只更新设置、不弹重启提示。
+        if (!changed || _isRefreshingAntiPopupLevel)
+            return;
+
+        await PromptRestartForAntiPopupAsync(level);
+    }
+
+    private async Task PromptRestartForAntiPopupAsync(AntiPopupLevel level)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window window)
+            return;
+
+        var dialog = new FAContentDialog
+        {
+            Title = "重启软件",
+            Content = $"反弹窗拦截已切换为「{GetAntiPopupLevelName(level)}」。\n\n" +
+                      "该档位只在应用启动时生效，需要重启软件后才能应用。",
+            PrimaryButtonText = "立即重启",
+            CloseButtonText = "稍后"
+        };
+
+        var result = await dialog.ShowAsync(window);
+        if (result is FAContentDialogResult.Primary)
+            ((App)Application.Current!).RestartApplication();
+    }
+
+    private static string GetAntiPopupLevelName(AntiPopupLevel level) => level switch
+    {
+        AntiPopupLevel.Off => "关闭",
+        AntiPopupLevel.Basic => "基础",
+        AntiPopupLevel.Enhanced => "进阶",
+        AntiPopupLevel.Maximum => "强力",
+        _ => "未知"
+    };
 }

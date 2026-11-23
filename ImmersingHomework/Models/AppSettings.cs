@@ -84,6 +84,23 @@ public class AppSettings
     public ObservableProperty<TeachingSecurityMode> TeachingSecurityMode { get; set; } =
         new(Models.TeachingSecurityMode.AutoRestart);
 
+    /// <summary>
+    /// 反弹窗拦截档位。该设置只在启动时读取，切换后需要重启软件才会生效。
+    /// </summary>
+    public ObservableProperty<AntiPopupLevel> AntiPopupLevel { get; set; } = new(Enums.AntiPopupLevel.Off);
+
+    /// <summary>
+    /// 上一次由“强力”档复制出来的随机文件名副本，用于下次启动时清理。
+    /// 仅作内部记录，设置界面不展示。
+    /// </summary>
+    public ObservableProperty<string?> LastAntiPopupGhostExePath { get; set; } = new(null);
+
+    /// <summary>
+    /// 创建随机文件名副本时使用的原始可执行文件路径。从副本内部重启时改用它，
+    /// 避免一直以副本身份运行、切回低档位后进程名仍然随机。
+    /// </summary>
+    public ObservableProperty<string?> AntiPopupGhostSourceExePath { get; set; } = new(null);
+
     public ObservableProperty<int> MainViewColumns { get; set; } = new(4);
 
     public ObservableProperty<string> MainViewTitleText { get; set; } = new("作业");
@@ -200,6 +217,14 @@ public class AppSettings
         ThemeMode.Value = loaded.ThemeMode.Value;
         ThemeAccentColor.Value = loaded.ThemeAccentColor.Value;
         TeachingSecurityMode.Value = loaded.TeachingSecurityMode.Value;
+
+        var antiPopupLevel = loaded.AntiPopupLevel.Value;
+        if (!Enum.IsDefined(antiPopupLevel))
+            antiPopupLevel = Enums.AntiPopupLevel.Off;
+        AntiPopupLevel.Value = antiPopupLevel;
+
+        LastAntiPopupGhostExePath.Value = loaded.LastAntiPopupGhostExePath.Value;
+        AntiPopupGhostSourceExePath.Value = loaded.AntiPopupGhostSourceExePath.Value;
         MainViewColumns.Value = Math.Clamp(loaded.MainViewColumns.Value, 1, 6);
         MainViewTitleText = loaded.MainViewTitleText;
         MainViewAutoScrollSpeed.Value = Math.Clamp(loaded.MainViewAutoScrollSpeed.Value, 10, 300);
@@ -245,6 +270,9 @@ public class AppSettings
         Watch(ThemeMode, ScheduleAutoSave);
         Watch(ThemeAccentColor, ScheduleAutoSave);
         Watch(TeachingSecurityMode, ScheduleAutoSave);
+        Watch(AntiPopupLevel, ScheduleAutoSave);
+        Watch(LastAntiPopupGhostExePath, ScheduleAutoSave);
+        Watch(AntiPopupGhostSourceExePath, ScheduleAutoSave);
         Watch(MainViewColumns, ScheduleAutoSave);
         Watch(MainViewTitleText, ScheduleAutoSave);
         Watch(MainViewAutoScrollSpeed, ScheduleAutoSave);

@@ -73,23 +73,7 @@ class Program
         
         try
         {
-            var lockDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "ImmersingHomework");
-            Directory.CreateDirectory(lockDir);
-            var lockFilePath = Path.Combine(lockDir, "instance.lock");
-
-            try
-            {
-                _lockFileStream = new FileStream(lockFilePath, FileMode.OpenOrCreate,
-                    FileAccess.ReadWrite, FileShare.None);
-                IsSingleInstance = true;
-            }
-            catch (IOException)
-            {
-                IsSingleInstance = false;
-                Log.ForContext<Program>().Warning("检测到已有程序实例正在运行");
-            }
+            IsSingleInstance = TryAcquireSingleInstanceLock();
 
             var logger = Log.ForContext<Program>();
             logger.Information("应用程序启动中...");
@@ -128,6 +112,14 @@ class Program
             {
                 // App 建立自己的 DI 容器后，会通过 TakePendingStartupUrls 取走这些 URL
                 _pendingStartupUrls.AddRange(actionUrls);
+
+                // 反弹窗拦截「强力」档：在 Avalonia 启动前，以随机文件名的副本重新拉起自身。
+                // 返回 true 表示副本已经启动，当前进程只管退出。
+                if (AntiPopupProcessCamouflage.TryRelaunch(args, ReleaseLock, ReacquireSingleInstanceLock))
+                {
+                    logger.Information("反弹窗拦截：已切换到随机进程名副本，当前进程退出");
+                    return;
+                }
             }
 
             BuildAvaloniaApp()
@@ -254,6 +246,36 @@ class Program
             Log.ForContext<Program>().Warning(ex, "向标准输出写入响应失败");
         }
     }
+
+    private static bool TryAcquireSingleInstanceLock()
+    {
+        var lockDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ImmersingHomework");
+
+        try
+        {
+            Directory.CreateDirectory(lockDir);
+            var lockFilePath = Path.Combine(lockDir, "instance.lock");
+            _lockFileStream = new FileStream(lockFilePath, FileMode.OpenOrCreate,
+                FileAccess.ReadWrite, FileShare.None);
+            IsSingleInstance = true;
+        }
+        catch (IOException)
+        {
+            IsSingleInstance = false;
+            Log.ForContext<Program>().Warning("检测到已有程序实例正在运行");
+        }
+        catch (Exception ex)
+        {
+            IsSingleInstance = false;
+            Log.ForContext<Program>().Warning(ex, "获取单实例锁失败，按多实例方式继续");
+        }
+
+        return IsSingleInstance;
+    }
+
+    private static bool ReacquireSingleInstanceLock() => TryAcquireSingleInstanceLock();
 
     public static void ReleaseLock()
     {

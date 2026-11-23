@@ -86,6 +86,10 @@ public partial class App : Application
         _ = AppSettings.Instance;
         _logger.Information("应用设置已就绪");
 
+        // 反弹窗拦截的窗口级伪装必须在创建任何窗口之前安装。
+        // 强力档的进程名伪装在 Program.Main 里已经完成，这里继续应用标题与截屏保护。
+        AntiPopupProtection.Initialize(AppSettings.Instance.AntiPopupLevel.Value);
+
         ApplyThemeMode();
         SubscribeToThemeModeChanges();
 
@@ -512,7 +516,9 @@ public partial class App : Application
             return;
 
         // 优先重启 Launcher：待应用的更新由 Launcher 应用，直接重启自身会跳过这一步。
-        var entryPoint = LauncherContext.ResolveRestartEntryPoint();
+        // 没有 Launcher 且当前是「强力」档副本时，回到原始 exe，避免切回低档位后仍是随机进程名。
+        var entryPoint = LauncherContext.ResolveLauncherEntryPoint()
+                         ?? AntiPopupProcessCamouflage.ResolveRestartEntryPoint(Environment.ProcessPath);
         if (string.IsNullOrEmpty(entryPoint))
         {
             _logger.Warning("无法确定重启入口，取消重启");

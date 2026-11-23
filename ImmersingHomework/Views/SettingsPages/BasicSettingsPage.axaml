@@ -79,6 +79,31 @@
                     </fa:FAComboBox>
                 </fa:FASettingsExpander.Footer>
             </fa:FASettingsExpander>
+            <fa:FASettingsExpander Header="反弹窗拦截"
+                                   Description="降低本软件窗口被弹窗拦截工具识别和拦截的概率。切换档位后需要重启软件生效，仅 Windows 有效。">
+                <fa:FASettingsExpander.IconSource>
+                    <fa:FASymbolIconSource Symbol="ProtectedDocument"/>
+                </fa:FASettingsExpander.IconSource>
+                <StackPanel Orientation="Vertical" Spacing="4" Margin="0 4 0 0">
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.75"
+                               Text="基础：显示前随机化窗口标题，并阻止标题在显示后被改回。"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.75"
+                               Text="进阶：在基础之上，让窗口内容对截屏和录屏不可见（WDA）。"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.75"
+                               Text="强力：在进阶之上，以随机文件名的副本进程运行，隐藏真实进程名。"/>
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.6"
+                               Text="注意：截屏保护可能使窗口在部分录屏 / 投屏软件中不可见；强力档会复制副本程序，可能触发安全软件提示。"/>
+                </StackPanel>
+                <fa:FASettingsExpander.Footer>
+                    <fa:FAComboBox x:Name="AntiPopupLevelComboBox"
+                                   SelectionChanged="AntiPopupLevelComboBox_OnSelectionChanged">
+                        <fa:FAComboBoxItem Content="关闭"/>
+                        <fa:FAComboBoxItem Content="基础"/>
+                        <fa:FAComboBoxItem Content="进阶"/>
+                        <fa:FAComboBoxItem Content="强力"/>
+                    </fa:FAComboBox>
+                </fa:FASettingsExpander.Footer>
+            </fa:FASettingsExpander>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
