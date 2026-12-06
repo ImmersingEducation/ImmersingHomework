@@ -36,6 +36,7 @@ public partial class App : Application
     /// 期间再来的异常只需记录日志，避免重复退出或弹出一堆窗口。
     /// </summary>
     private bool _isHandlingFatalException;
+    private bool _isRestarting;
 
     private ServiceProvider? _services;
 
@@ -68,6 +69,14 @@ public partial class App : Application
         // 按 Avalonia 官方推荐的方式构建依赖注入容器：集中注册、构造函数注入
         _services = BuildServiceProvider();
 
+        // AppSettings 自带读盘与自动保存，这里提前触发一次懒加载，让后续逻辑可以直接读 Instance
+        _ = AppSettings.Instance;
+        _logger.Information("应用设置已就绪");
+
+        // 反弹窗拦截的窗口级伪装必须在创建任何窗口之前安装，包括多实例提示窗口。
+        // 强力档的进程名伪装在 Program.Main 里已经完成，这里继续应用标题与截屏保护。
+        AntiPopupProtection.Initialize(AppSettings.Instance.AntiPopupLevel.Value);
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             _desktopLifetime = desktop;
@@ -81,14 +90,6 @@ public partial class App : Application
                 return;
             }
         }
-
-        // AppSettings 自带读盘与自动保存，这里提前触发一次懒加载，让后续逻辑可以直接读 Instance
-        _ = AppSettings.Instance;
-        _logger.Information("应用设置已就绪");
-
-        // 反弹窗拦截的窗口级伪装必须在创建任何窗口之前安装。
-        // 强力档的进程名伪装在 Program.Main 里已经完成，这里继续应用标题与截屏保护。
-        AntiPopupProtection.Initialize(AppSettings.Instance.AntiPopupLevel.Value);
 
         ApplyThemeMode();
         SubscribeToThemeModeChanges();
@@ -113,10 +114,16 @@ public partial class App : Application
             // 因此只在显式调用 Shutdown（托盘菜单「退出」、异常窗口「退出」）时退出。
             _desktopLifetime.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-            // 退出前补一次落盘，避免防抖窗口内的改动随进程一起消失
+            // 退出前补一次落盘，避免防抖窗口内的改动随进程一起消失。
+            // 主动重启时 RestartApplication 已经先保存过，且新进程可能已经开始写设置；
+            // 这里再写一次旧进程的内存快照会覆盖新进程写入的副本路径，因此跳过。
             _desktopLifetime.ShutdownRequested += (_, _) =>
             {
-                AppSettings.Instance.Save();
+                // Shutdown 会依次关闭所有窗口；先放行强制关窗保护，避免进程卡在关窗上。
+                AntiPopupProtection.AllowCloseForShutdown();
+
+                if (!_isRestarting)
+                    AppSettings.Instance.Save();
 
                 // 正常退出不该留下崩溃记录，否则下次崩溃会凭空多算一次而误判成重启循环。
                 // 崩溃触发的重启同样会走到这里，用 _isHandlingFatalException 区分。
@@ -517,8 +524,7 @@ public partial class App : Application
 
         // 优先重启 Launcher：待应用的更新由 Launcher 应用，直接重启自身会跳过这一步。
         // 没有 Launcher 且当前是「强力」档副本时，回到原始 exe，避免切回低档位后仍是随机进程名。
-        var entryPoint = LauncherContext.ResolveLauncherEntryPoint()
-                         ?? AntiPopupProcessCamouflage.ResolveRestartEntryPoint(Environment.ProcessPath);
+        var entryPoint = LauncherContext.ResolveRestartEntryPoint();
         if (string.IsNullOrEmpty(entryPoint))
         {
             _logger.Warning("无法确定重启入口，取消重启");
@@ -530,6 +536,14 @@ public partial class App : Application
         var workingDirectory = LauncherContext.RootDirectory;
 
         _logger.Information("重启应用程序: {EntryPoint}", entryPoint);
+
+        // 设置变更使用防抖落盘；立即重启时防抖计时器可能还没来得及触发，
+        // 这里显式保存一次，保证新档位在重启后的进程里能读到。
+        // 保存后标记 _isRestarting，避免 ShutdownRequested 再用旧快照覆盖新进程写入的设置。
+        _isRestarting = true;
+        AppSettings.Instance.Save();
+
+        AntiPopupProtection.AllowCloseForShutdown();
         Program.ReleaseLock();
         _desktopLifetime.Shutdown();
 
@@ -550,6 +564,7 @@ public partial class App : Application
 
     public void ExitApplication()
     {
+        AntiPopupProtection.AllowCloseForShutdown();
         _desktopLifetime?.Shutdown();
     }
 
@@ -565,6 +580,9 @@ public partial class App : Application
         if (_mainWindow is null)
         {
             _mainWindow = Services.GetRequiredService<MainWindow>();
+            // 被希沃管家/课堂观察等外部程序 WM_CLOSE 时不能真的关掉主界面；
+            // 用户仍可通过界面里的最小化按钮隐藏它。
+            AntiPopupProtection.ProtectWindow(_mainWindow);
             _mainWindow.WindowMinimized += MainWindow_WindowMinimized;
             _mainWindow.WindowDeactivated += MainWindow_WindowDeactivated;
             _mainWindow.Closing += MainWindow_Closing;
@@ -575,6 +593,8 @@ public partial class App : Application
         {
             var platformService = Services.GetRequiredService<IPlatformService>();
             _floatingButtonWindow = new FloatingButtonWindow();
+            // 浮窗才是应用真实主窗口，外部关闭它会导致整个进程退出，必须重点保护。
+            AntiPopupProtection.ProtectWindow(_floatingButtonWindow);
             platformService.SetTopmost(_floatingButtonWindow);
             platformService.DisableFocus(_floatingButtonWindow);
             platformService.HideFromTaskbar(_floatingButtonWindow);
@@ -594,7 +614,11 @@ public partial class App : Application
         ShowFloatingButton();
         // 等待一小段时间让浮窗显示完成，然后隐藏主窗口
         await Task.Delay(200);
-        _mainWindow?.Hide();
+        if (_mainWindow is not null)
+        {
+            AntiPopupProtection.AllowNextHide(_mainWindow);
+            _mainWindow.Hide();
+        }
     }
 
     private void MainWindow_WindowDeactivated(object? sender, EventArgs e)
@@ -606,9 +630,11 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 主界面被用户关闭（任务栏关闭、Alt+F4）时，只隐藏而不销毁窗口，
-    /// 下次打开仍可正常 Show；真正退出由托盘菜单「退出」/ 异常窗口「退出」走 <see cref="ExitApplication"/>。
-    /// 应用退出（Shutdown / 系统关机）时不能取消，否则进程会在窗口关闭请求上卡住。
+    /// 主界面收到关闭请求时先取消。Windows 的进阶 / 强力档下不再隐藏，因为外部拦截器
+    /// 常用 WM_CLOSE 让窗口“露头就秒”；即使 WndProc 拦截失败，也不能让关闭请求直接把
+    /// 主界面藏掉，需要隐藏时走界面里的最小化按钮。未开启保护或非 Windows 时保留
+    /// 原来的“关闭即隐藏”交互。应用退出（Shutdown / 系统关机）时不能取消，否则进程会
+    /// 在窗口关闭请求上卡住。
     /// </summary>
     private void MainWindow_Closing(object? sender, WindowClosingEventArgs e)
     {
@@ -616,7 +642,11 @@ public partial class App : Application
             return;
 
         e.Cancel = true;
-        _mainWindow?.Hide();
+
+        // 未开启进阶 / 强力档、或非 Windows 时，保留原来的“关闭即隐藏”交互。
+        // Windows 的进阶 / 强力档不能在这里 Hide，否则外部 WM_CLOSE 会让主界面直接消失。
+        if (!IsCloseProtectedByAntiPopup())
+            _mainWindow?.Hide();
     }
 
     private void FloatingButtonWindow_Closing(object? sender, WindowClosingEventArgs e)
@@ -625,11 +655,21 @@ public partial class App : Application
         if (IsExiting(e.CloseReason))
             return;
 
-        // 浮窗是真实主窗口，用户从任务栏关掉它也等同于退出。
-        // 直接 Close 会再次走进本方法，真正退出交给 Shutdown 的 ApplicationShutdown 分支。
+        // Windows 的进阶 / 强力档下，浮窗是真实主窗口：外部 WM_CLOSE 绝不能在这里
+        // 触发整个程序退出。浮窗本身隐藏了任务栏 / Alt+Tab 入口，用户退出统一走托盘菜单。
+        // 其他情况保留原来的行为：用户关闭浮窗等同于退出。
         e.Cancel = true;
-        ExitApplication();
+        if (!IsCloseProtectedByAntiPopup())
+            ExitApplication();
     }
+
+    /// <summary>
+    /// 当前是否由反弹窗拦截接管了“外部关闭 / 隐藏 / 最小化”等行为。
+    /// 只有 Windows 的进阶 / 强力档会在 WndProc 层拦截这些消息。
+    /// </summary>
+    private static bool IsCloseProtectedByAntiPopup() =>
+        OperatingSystem.IsWindows() &&
+        AppSettings.Instance.AntiPopupLevel.Value >= AntiPopupLevel.Enhanced;
 
     /// <summary>
     /// 本次关闭是否由应用退出（Shutdown）或系统关机发起。这类关闭必须放行，
@@ -656,6 +696,7 @@ public partial class App : Application
     {
         if (_mainWindow is null) return;
         ShowFloatingButton();
+        AntiPopupProtection.AllowNextHide(_mainWindow);
         _mainWindow.Hide();
     }
 
@@ -694,7 +735,9 @@ public partial class App : Application
 
     private void HideFloatingButton()
     {
-        _floatingButtonWindow?.HideWithAnimation();
+        if (_floatingButtonWindow is null) return;
+        AntiPopupProtection.AllowNextHide(_floatingButtonWindow);
+        _floatingButtonWindow.HideWithAnimation();
     }
 
     private async Task StartupUpdateCheckAsync(IUpdateService updateService, IPlatformService platformService)

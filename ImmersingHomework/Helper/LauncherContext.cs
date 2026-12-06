@@ -86,10 +86,13 @@ public static class LauncherContext
     }
 
     /// <summary>
-    /// 返回重启时应启动的入口路径：优先 Launcher（以便应用待处理的更新），
-    /// 否则回退到当前进程自身。
+    /// 返回重启、开机自启动、URL 协议和快捷方式应使用的稳定入口路径：
+    /// 优先 Launcher（以便应用待处理的更新）；没有 Launcher 且当前是「强力」档副本时，
+    /// 回到原始 exe，避免把随机名副本写进注册表或快捷方式。
     /// </summary>
-    public static string? ResolveRestartEntryPoint() => ResolveLauncherEntryPoint() ?? Environment.ProcessPath;
+    public static string? ResolveRestartEntryPoint() =>
+        ResolveLauncherEntryPoint()
+        ?? AntiPopupProcessCamouflage.ResolveRestartEntryPoint(Environment.ProcessPath);
 
     private static string? ResolveLauncherDirectory()
     {

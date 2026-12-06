@@ -45,7 +45,7 @@ internal static class LinuxShortcutService
         try
         {
             // 指向 Launcher，保证从快捷方式启动时外壳有机会应用待处理的更新
-            var exePath = LauncherContext.ResolveLauncherEntryPoint() ?? Environment.ProcessPath;
+            var exePath = LauncherContext.ResolveRestartEntryPoint();
             if (string.IsNullOrEmpty(exePath))
             {
                 Logger.Error("创建{Location}快捷方式失败: 无法获取可执行文件路径", location);

@@ -80,8 +80,8 @@ public class WindowsPlatformService : PlatformServiceBase
         try
         {
             var appName = "ImmersingHomework";
-            // 指向 Launcher，保证开机启动时外壳有机会应用待处理的更新
-            var exePath = LauncherContext.ResolveLauncherEntryPoint() ?? Environment.ProcessPath;
+            // 指向稳定入口（优先 Launcher），避免把随机名副本写进开机自启动项
+            var exePath = LauncherContext.ResolveRestartEntryPoint();
 
             if (string.IsNullOrEmpty(exePath))
             {
@@ -216,8 +216,8 @@ public class WindowsPlatformService : PlatformServiceBase
         {
             try
             {
-                // 指向 Launcher：外壳会设置正确的工作目录并透传参数，同时保证待处理的更新能被应用
-                var exePath = LauncherContext.ResolveLauncherEntryPoint() ?? Environment.ProcessPath;
+                // 指向稳定入口（优先 Launcher），避免把随机名副本写进 URL 协议
+                var exePath = LauncherContext.ResolveRestartEntryPoint();
                 if (string.IsNullOrEmpty(exePath))
                 {
                     _logger.Error("URL 协议注册失败: 无法获取可执行文件路径");
@@ -291,7 +291,7 @@ public class WindowsPlatformService : PlatformServiceBase
     {
         try
         {
-            var exePath = LauncherContext.ResolveLauncherEntryPoint() ?? Environment.ProcessPath;
+            var exePath = LauncherContext.ResolveRestartEntryPoint();
             if (string.IsNullOrEmpty(exePath))
             {
                 _logger.Error("创建{Location}快捷方式失败: 无法获取可执行文件路径", location);

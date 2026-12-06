@@ -88,11 +88,11 @@
                     <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.75"
                                Text="基础：显示前随机化窗口标题，并阻止标题在显示后被改回。"/>
                     <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.75"
-                               Text="进阶：在基础之上，让窗口内容对截屏和录屏不可见（WDA）。"/>
+                               Text="进阶：在基础之上，让窗口内容对截屏和录屏不可见（WDA），并拦截外部的关闭、隐藏、最小化、压到底层和移出屏幕等强制关窗动作。"/>
                     <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.75"
-                               Text="强力：在进阶之上，以随机文件名的副本进程运行，隐藏真实进程名。"/>
+                               Text="强力：在进阶之上，以随机文件名的副本进程运行，并把窗口伪装成工具窗口，降低任务栏 / Alt+Tab / 普通窗口规则命中的概率。"/>
                     <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.6"
-                               Text="注意：截屏保护可能使窗口在部分录屏 / 投屏软件中不可见；强力档会复制副本程序，可能触发安全软件提示。"/>
+                               Text="注意：截屏保护可能使窗口在部分录屏 / 投屏软件中不可见；强力档会从任务栏 / Alt+Tab 隐藏窗口并复制副本程序，可能触发安全软件提示。"/>
                 </StackPanel>
                 <fa:FASettingsExpander.Footer>
                     <fa:FAComboBox x:Name="AntiPopupLevelComboBox"

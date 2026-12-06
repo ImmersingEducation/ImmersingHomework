@@ -44,7 +44,10 @@ class Program
                 rollingInterval: RollingInterval.Day,
                 rollOnFileSizeLimit: true,
                 fileSizeLimitBytes: 10 * 1024 * 1024,
-                retainedFileCountLimit: 45
+                retainedFileCountLimit: 45,
+                // 「强力」档会在原进程退出前启动副本，两个进程短时间内会同时写日志。
+                // 共享模式允许副本打开同一个文件，避免启动阶段因日志文件被占用而失败。
+                shared: true
             );
 
         var bootstrapServices = new ServiceCollection();
@@ -118,6 +121,12 @@ class Program
                 if (AntiPopupProcessCamouflage.TryRelaunch(args, ReleaseLock, ReacquireSingleInstanceLock))
                 {
                     logger.Information("反弹窗拦截：已切换到随机进程名副本，当前进程退出");
+
+                    // 与 ClassIslandHide 一致：副本启动成功后原进程立即退出。
+                    // 如果原进程继续留着，拦截器仍能看到真实文件名 / 命令行，并可能顺带结束
+                    // 由它启动的副本进程树。先显式 flush，因为 Environment.Exit 不会执行 finally。
+                    Log.CloseAndFlush();
+                    Environment.Exit(0);
                     return;
                 }
             }

@@ -40,7 +40,7 @@ internal static class LinuxUrlSchemeService
         try
         {
             // 指向 Launcher：外壳会透传参数给主程序，同时保证待处理的更新能被应用
-            var exePath = LauncherContext.ResolveLauncherEntryPoint() ?? Environment.ProcessPath;
+            var exePath = LauncherContext.ResolveRestartEntryPoint();
             if (string.IsNullOrEmpty(exePath))
             {
                 Logger.Error("URL 协议注册失败: 无法获取可执行文件路径");

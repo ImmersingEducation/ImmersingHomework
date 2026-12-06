@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Security.Cryptography;
+using System.Threading.Tasks;
 using ImmersingHomework.Enums;
 using ImmersingHomework.Models;
 using Serilog;
@@ -21,7 +21,8 @@ namespace ImmersingHomework.Helper;
 /// </para>
 /// <para>
 /// 该步骤必须在 Avalonia 启动前完成，并且要在单实例锁释放后启动副本，否则副本会被
-/// 误判成“已有实例”。副本进程会继承环境变量，因此用环境变量标记“已经是副本”，
+/// 误判成“已有实例”。副本进程会继承环境变量，因此用环境变量标记“已经是副本”；
+/// 副本识别完成后立即清除该标记，避免它再被 Launcher / 新实例继承。
 /// 同时把副本路径记录到设置里，下次启动时清理旧副本。
 /// </para>
 /// <para>
@@ -77,6 +78,12 @@ public static class AntiPopupProcessCamouflage
         {
             CleanupStaleGhost();
             settings.LastAntiPopupGhostExePath.Value = currentPath;
+            EnsureSourceExecutableExists(currentPath);
+
+            // 环境变量只用于识别“当前进程是副本”。清掉它，后续由本进程拉起的
+            // Launcher / 新实例就不会误继承这个标记而跳过再次伪装。
+            Environment.SetEnvironmentVariable(GhostEnvironmentVariable, null);
+
             Logger.Debug("反弹窗拦截：当前已是随机进程名副本，跳过再次复制");
             return false;
         }
@@ -93,6 +100,19 @@ public static class AntiPopupProcessCamouflage
             Logger.Warning("反弹窗拦截：当前入口不是 .exe，跳过进程名伪装: {Path}", currentPath);
             return false;
         }
+
+        // dotnet run / dotnet exec 的 ProcessPath 是 dotnet.exe，复制它再启动没有意义，
+        // 还可能把参数当成 dotnet 自己的参数。只接受位于应用目录中的 apphost。
+        var appDirectory = Path.GetDirectoryName(currentPath);
+        var baseDirectory = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+        if (string.IsNullOrEmpty(appDirectory) || !PathsEqual(appDirectory, baseDirectory))
+        {
+            Logger.Warning("反弹窗拦截：当前入口不是应用目录中的 apphost，跳过进程名伪装: {Path}", currentPath);
+            return false;
+        }
+
+        // 每次重新复制前先清掉上一次的副本，避免强力档反复重启后留下多个随机 exe。
+        CleanupStaleGhost();
 
         string ghostPath;
         try
@@ -150,8 +170,9 @@ public static class AntiPopupProcessCamouflage
     }
 
     /// <summary>
-    /// 从副本内部重启时优先回到原始可执行文件，避免切回低档位后进程名仍是随机的。
-    /// 由 Launcher 启动时不走这里，交给 Launcher 继续处理待应用的更新。
+    /// 解析稳定的原始可执行文件路径：重启、开机自启动、URL 协议和快捷方式都应使用它，
+    /// 避免把随机名副本写进注册表或快捷方式。当前进程不是副本时返回 <paramref name="fallback"/>。
+    /// 由 Launcher 启动时优先交给 Launcher，以便继续处理待应用的更新。
     /// </summary>
     public static string? ResolveRestartEntryPoint(string? fallback)
     {
@@ -169,15 +190,23 @@ public static class AntiPopupProcessCamouflage
     }
 
     /// <summary>
-    /// 判断当前进程是否已经是「强力」档的副本：优先看环境变量，
-    /// 环境变量在重启 / 外部启动时可能丢失，因此再用设置里记录的副本路径兜底。
+    /// 判断当前进程是否已经是「强力」档的副本：先排除记录的原始入口，
+    /// 再看环境变量；环境变量在重启 / 外部启动时可能丢失，因此用设置里的副本路径兜底。
     /// </summary>
     private static bool IsGhostProcess(string currentPath)
     {
+        var settings = AppSettings.Instance;
+
+        // 原始入口永远不是副本。重启时 Launcher / 原始 exe 可能继承环境变量，
+        // 但它的路径与记录的原始路径一致，必须按普通进程处理，才能重新复制出副本。
+        var sourcePath = settings.AntiPopupGhostSourceExePath.Value;
+        if (!string.IsNullOrWhiteSpace(sourcePath) && PathsEqual(sourcePath, currentPath))
+            return false;
+
         if (Environment.GetEnvironmentVariable(GhostEnvironmentVariable) == GhostEnvironmentValue)
             return true;
 
-        var lastPath = AppSettings.Instance.LastAntiPopupGhostExePath.Value;
+        var lastPath = settings.LastAntiPopupGhostExePath.Value;
         return !string.IsNullOrWhiteSpace(lastPath) && PathsEqual(lastPath, currentPath);
     }
 
@@ -193,38 +222,95 @@ public static class AntiPopupProcessCamouflage
         if (!string.IsNullOrEmpty(currentPath) && PathsEqual(lastPath, currentPath))
             return;
 
+        // 设置文件被手改或旧版本写坏时，避免把原始 exe 当成副本删掉。
+        var sourcePath = settings.AntiPopupGhostSourceExePath.Value;
+        if (!string.IsNullOrWhiteSpace(sourcePath) && PathsEqual(lastPath, sourcePath))
+        {
+            Logger.Warning("反弹窗拦截：副本记录指向原始可执行文件，已忽略清理: {Path}", lastPath);
+            settings.LastAntiPopupGhostExePath.Value = null;
+            return;
+        }
+
         if (TryDelete(lastPath))
         {
             Logger.Information("反弹窗拦截：已清理上次的随机进程名副本: {Path}", lastPath);
             settings.LastAntiPopupGhostExePath.Value = null;
         }
-        // 删除失败通常是因为副本仍在退出中；保留记录，下次启动再清理。
+        else
+        {
+            // 重启时旧副本进程可能还在退出，文件暂时删不掉。这里后台重试，
+            // 避免每次重启都留下一个随机名 exe；设置里的记录随后会被新副本覆盖。
+            ScheduleGhostCleanup(lastPath);
+        }
+    }
+
+    private static void ScheduleGhostCleanup(string path)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                for (var attempt = 0; attempt < 20; attempt++)
+                {
+                    if (TryDelete(path))
+                    {
+                        Logger.Information("反弹窗拦截：已清理上一次的随机进程名副本: {Path}", path);
+                        return;
+                    }
+
+                    await Task.Delay(250).ConfigureAwait(false);
+                }
+
+                Logger.Debug("反弹窗拦截：副本文件仍被占用，留待下次启动清理: {Path}", path);
+            }
+            catch
+            {
+                // 后台清理失败不应影响主流程；文件留给下次启动处理。
+            }
+        });
     }
 
     private static string CreateGhostCopy(string sourcePath, string directory)
     {
-        // 8~32 位随机串；这里取 16 位小写字母 + 数字，避免文件名本身带有可识别前缀。
+        // 与 ClassIslandHide 一致：8~31 位随机字母数字，文件名本身不带可识别前缀。
         for (var attempt = 0; attempt < 16; attempt++)
         {
-            var fileName = RandomNumberGenerator.GetString("abcdefghijklmnopqrstuvwxyz0123456789", 16) + ".exe";
+            var fileName = AntiPopupRandomString.Create(AntiPopupRandomString.ProcessNameCharset) + ".exe";
             var path = Path.Combine(directory, fileName);
             if (File.Exists(path))
                 continue;
 
             File.Copy(sourcePath, path);
 
-            if (!OperatingSystem.IsWindows())
-            {
-                // Windows 专属功能，这里只是保证代码被跨平台编译时行为也正确。
-                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite
-                    | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
-                    | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
-            }
-
             return path;
         }
 
         throw new IOException("无法生成不重复的随机文件名");
+    }
+
+    /// <summary>
+    /// 副本启动时确认原始可执行文件仍然存在。ClassIslandHide 会删除原文件后再从副本复制回去，
+    /// 这里只做缺失时的补齐，避免复制失败导致原入口丢失。
+    /// </summary>
+    private static void EnsureSourceExecutableExists(string ghostPath)
+    {
+        var sourcePath = AppSettings.Instance.AntiPopupGhostSourceExePath.Value;
+        if (string.IsNullOrWhiteSpace(sourcePath) || PathsEqual(sourcePath, ghostPath) || File.Exists(sourcePath))
+            return;
+
+        try
+        {
+            var directory = Path.GetDirectoryName(sourcePath);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
+            File.Copy(ghostPath, sourcePath);
+            Logger.Information("反弹窗拦截：原始可执行文件不存在，已从副本恢复: {Path}", sourcePath);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warning(ex, "反弹窗拦截：恢复原始可执行文件失败: {Path}", sourcePath);
+        }
     }
 
     private static bool TryDelete(string path)

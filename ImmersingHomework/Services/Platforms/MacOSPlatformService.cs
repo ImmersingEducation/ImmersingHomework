@@ -101,7 +101,7 @@ public class MacOSPlatformService : PlatformServiceBase
     {
         try
         {
-            var exePath = LauncherContext.ResolveLauncherEntryPoint() ?? Environment.ProcessPath;
+            var exePath = LauncherContext.ResolveRestartEntryPoint();
             if (string.IsNullOrEmpty(exePath))
             {
                 _logger.Error("Could not get executable path");

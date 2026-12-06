@@ -69,7 +69,7 @@ public class WaylandPlatformService : PlatformServiceBase
             
             var desktopFile = Path.Combine(autostartDir, "immersinghomework.desktop");
             // 指向 Launcher，保证开机启动时外壳有机会应用待处理的更新
-            var exePath = LauncherContext.ResolveLauncherEntryPoint() ?? Environment.ProcessPath;
+            var exePath = LauncherContext.ResolveRestartEntryPoint();
 
             if (string.IsNullOrEmpty(exePath))
             {
