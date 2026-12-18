@@ -21,8 +21,8 @@ namespace ImmersingHomework.Helper;
 /// <list type="number">
 /// <item>基础档：在窗口显示前把托管标题和原生标题都替换成 8~31 位随机字符串，并吞掉之后的
 /// <c>WM_SETTEXT</c>，防止程序自己再把真实标题写回原生窗口；</item>
-/// <item>进阶档：在基础档之上调用 <c>SetWindowDisplayAffinity</c>，让窗口内容在常见截屏 / 录屏中不可见，
-/// 并拦截外部的关闭 / 隐藏 / 最小化 / 移出屏幕等强制关窗动作；</item>
+/// <item>进阶档：在基础档之上调用 <c>SetWindowDisplayAffinity</c>，让窗口内容在常见截屏 / 录屏中不可见；
+/// 外部关闭窗口时立刻重开，并拦截隐藏 / 最小化 / 移出屏幕等强制关窗动作；</item>
 /// <item>强力档：进程名伪装由 <see cref="AntiPopupProcessCamouflage"/> 在进程启动前完成，
 /// 本类再把窗口伪装成工具窗口，降低被拦截器当作普通应用窗口处理的概率。</item>
 /// </list>
@@ -41,7 +41,6 @@ public static class AntiPopupProtection
     private const uint WM_GETTEXTLENGTH = 0x000E;
 
     private const uint WM_SIZE = 0x0005;
-    private const uint WM_CLOSE = 0x0010;
     private const uint WM_QUERYENDSESSION = 0x0011;
     private const uint WM_ENDSESSION = 0x0016;
     private const uint WM_SHOWWINDOW = 0x0018;
@@ -49,7 +48,6 @@ public static class AntiPopupProtection
     private const uint WM_SYSCOMMAND = 0x0112;
 
     private const uint SC_MINIMIZE = 0xF020;
-    private const uint SC_CLOSE = 0xF060;
     private const uint SIZE_MINIMIZED = 1;
 
     private const int GWL_EXSTYLE = -20;
@@ -140,8 +138,8 @@ public static class AntiPopupProtection
     }
 
     /// <summary>
-    /// 把主界面 / 浮窗标记为“外部关闭请求不可关闭”。只对真正会导致程序消失的窗口
-    /// 调用，设置窗口和普通对话框仍允许用户通过标题栏关闭。
+    /// 在窗口显示前提前安装强制关窗保护。进阶 / 强力档下 <see cref="HardenWindow"/> 会自动
+    /// 保护所有窗口，这里保留给主界面 / 浮窗，让钩子在它们创建后、显示前就就位。
     /// </summary>
     public static void ProtectWindow(Window window)
     {
@@ -149,11 +147,9 @@ public static class AntiPopupProtection
             return;
 
         var state = States.GetOrCreateValue(window);
-        state.CloseProtected = true;
         state.SuppressHealUntil = Environment.TickCount64 + SuppressHealMilliseconds;
 
-        InstallProtectionHook(window, state);
-        Logger.Information("反弹窗拦截：已为 {Window} 启用强制关窗保护", window.GetType().Name);
+        EnsureProtection(window, state);
 
         if (_level >= AntiPopupLevel.Maximum)
             ApplyToolWindowDisguise(window, state);
@@ -180,6 +176,28 @@ public static class AntiPopupProtection
         _allowClose = true;
     }
 
+    /// <summary>
+    /// 注册窗口被外部关闭后用于立刻重建 / 重开的动作。只在进阶 / 强力档下生效。
+    /// 程序自己的关闭（按钮、退出、重启、系统关机）不会触发该回调。
+    /// </summary>
+    public static void RegisterReopenHandler(Window window, Action reopen)
+    {
+        if (!OperatingSystem.IsWindows() || _level < AntiPopupLevel.Enhanced)
+            return;
+
+        var state = States.GetOrCreateValue(window);
+        state.ReopenHandler = reopen;
+    }
+
+    /// <summary>
+    /// 当前窗口是否正处于“外部关闭后等待立刻重开”的过程中。窗口的 Closed 处理器可用它
+    /// 区分“真正退出 / 程序主动关闭”和“被外部关闭后马上重建”。
+    /// </summary>
+    public static bool IsReopenPending(Window window) =>
+        OperatingSystem.IsWindows() &&
+        States.TryGetValue(window, out var state) &&
+        state.ReopenPending;
+
     private static void HardenWindow(Window window)
     {
         if (_level == AntiPopupLevel.Off || !OperatingSystem.IsWindows())
@@ -189,6 +207,9 @@ public static class AntiPopupProtection
         if (state.Hardened)
         {
             // 已经装过钩子：重新显示时也换一个新的随机标题。
+            if (_level >= AntiPopupLevel.Enhanced)
+                EnsureProtection(window, state);
+
             RefreshJunkTitle(window, state);
             state.SuppressHealUntil = Environment.TickCount64 + SuppressHealMilliseconds;
             return;
@@ -198,10 +219,13 @@ public static class AntiPopupProtection
         state.JunkTitle = NewJunkTitle();
         state.SuppressHealUntil = Environment.TickCount64 + SuppressHealMilliseconds;
 
-        ApplyTitleShield(window, state);
+        // 进阶 / 强力档保护所有窗口（主界面、浮窗、设置、欢迎向导、异常窗口、提醒窗口等），
+        // 不只是会直接导致进程退出的主界面和浮窗。钩子放在标题钩子之前，保证标题钩子的返回值
+        // 是组合回调的最终返回值。
+        if (_level >= AntiPopupLevel.Enhanced)
+            EnsureProtection(window, state);
 
-        if (state.CloseProtected)
-            InstallProtectionHook(window, state);
+        ApplyTitleShield(window, state);
 
         if (_level >= AntiPopupLevel.Enhanced)
             ApplyDisplayAffinity(window);
@@ -209,6 +233,107 @@ public static class AntiPopupProtection
         // 强力档把普通窗口也伪装成工具窗口，避免在任务栏 / Alt+Tab 中暴露成独立应用。
         if (_level >= AntiPopupLevel.Maximum)
             ApplyToolWindowDisguise(window, state);
+    }
+
+    private static void EnsureProtection(Window window, HardeningState state)
+    {
+        if (!OperatingSystem.IsWindows() || _level < AntiPopupLevel.Enhanced)
+            return;
+
+        state.CloseProtected = true;
+        InstallProtectionHook(window, state);
+        InstallCloseWatcher(window, state);
+
+        if (state.ProtectionLogged)
+            return;
+
+        state.ProtectionLogged = true;
+        Logger.Information("反弹窗拦截：已为 {Window} 启用强制关窗保护", window.GetType().Name);
+    }
+
+    /// <summary>
+    /// 外部关闭不再硬拦死：让关闭真正发生，并在 Closed 的同一轮消息里立刻重建 / 重开，
+    /// 避免拦截器因为“窗口关不掉”而升级到结束进程。程序主动关闭、退出、重启和系统关机
+    /// 都不走这里的重开逻辑。
+    /// </summary>
+    private static void InstallCloseWatcher(Window window, HardeningState state)
+    {
+        if (state.CloseWatcherInstalled)
+            return;
+
+        state.CloseWatcherInstalled = true;
+
+        window.Closing += (_, e) => OnProtectedWindowClosing(window, state, e);
+        window.Closed += (_, _) => OnProtectedWindowClosed(window, state);
+    }
+
+    private static void OnProtectedWindowClosing(Window window, HardeningState state, WindowClosingEventArgs e)
+    {
+        if (_level < AntiPopupLevel.Enhanced || !state.CloseProtected || _allowClose)
+        {
+            state.ReopenPending = false;
+            return;
+        }
+
+        // 程序内 Close()（设置关闭按钮、提醒窗口按钮、重启前关窗等）以及应用退出 / 系统关机：
+        // 照常关闭，不重开。
+        if (e.IsProgrammatic || e.CloseReason != WindowCloseReason.WindowClosing)
+        {
+            state.ReopenPending = false;
+            return;
+        }
+
+        // 用户已经用最小化按钮隐藏的窗口（主界面 / 浮窗）被外部关闭时，不把它强行弹出来，
+        // 等下次 ShowMainWindow / 托盘显示浮窗时再按需重建。
+        if (!window.IsVisible)
+        {
+            state.ReopenPending = false;
+            return;
+        }
+
+        state.ReopenPending = true;
+    }
+
+    private static void OnProtectedWindowClosed(Window window, HardeningState state)
+    {
+        state.WindowClosed = true;
+
+        if (!state.ReopenPending)
+            return;
+
+        if (_allowClose)
+        {
+            state.ReopenPending = false;
+            return;
+        }
+
+        var reopen = state.ReopenHandler;
+        if (reopen is null)
+        {
+            state.ReopenPending = false;
+            Logger.Warning("反弹窗拦截：{Window} 被关闭，但没有注册重开动作", window.GetType().Name);
+            return;
+        }
+
+        Logger.Information("反弹窗拦截：{Window} 被关闭，立即重开", window.GetType().Name);
+
+        // 等这次关闭 / 销毁消息结束后，在下一轮 UI 消息最先执行重建，窗口不会在屏幕上留下空档。
+        Dispatcher.UIThread.Post(() =>
+        {
+            state.ReopenPending = false;
+
+            if (_allowClose)
+                return;
+
+            try
+            {
+                reopen();
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "反弹窗拦截：立即重开 {Window} 失败", window.GetType().Name);
+            }
+        }, DispatcherPriority.Loaded);
     }
 
     /// <summary>
@@ -371,8 +496,8 @@ public static class AntiPopupProtection
     }
 
     /// <summary>
-    /// 安装“强制关窗 / 隐藏 / 最小化 / 移出屏幕”拦截钩子。与标题钩子分开安装，
-    /// 这样标题伪装失败时仍然可以拦截外部关闭请求。
+    /// 安装“外部关闭后立刻重开”监听，以及隐藏 / 最小化 / 移出屏幕拦截钩子。
+    /// 与标题钩子分开安装，这样标题伪装失败时仍然可以保护窗口。
     /// </summary>
     private static void InstallProtectionHook(Window window, HardeningState state)
     {
@@ -398,22 +523,14 @@ public static class AntiPopupProtection
     {
         switch (msg)
         {
-            case WM_CLOSE:
-                if (ShouldBlockClose(state))
-                {
-                    handled = true;
-                    LogBlocked(state, "关闭");
-                    return 0;
-                }
-
-                break;
-
+            // WM_CLOSE 不再拦截：让外部关闭真正完成，再由 Closing / Closed 监听器在下一轮
+            // UI 消息里立刻重开窗口。这样拦截器不会因为“窗口关不掉”而升级到结束进程。
             case WM_SYSCOMMAND:
                 var command = (uint)(wParam.ToInt64() & 0xFFF0);
-                if (state.CloseProtected && command is SC_CLOSE or SC_MINIMIZE && ShouldBlockClose(state))
+                if (state.CloseProtected && command == SC_MINIMIZE && ShouldBlockClose(state))
                 {
                     handled = true;
-                    LogBlocked(state, command == SC_CLOSE ? "关闭" : "最小化");
+                    LogBlocked(state, "最小化");
                     return 0;
                 }
 
@@ -445,7 +562,7 @@ public static class AntiPopupProtection
                 // 系统关机 / 注销：这里不设置 handled，让 Avalonia / DefWindowProc 返回
                 // “允许结束会话”。多个 WndProc 回调组合时，返回值和 handled 是分开传递的，
                 // 贸然设置 handled 可能让最后一个回调的 0 覆盖掉“允许关机”的 1。
-                // 此时也先不放行 WM_CLOSE：如果关机被其他程序取消，保护不应该被永久关掉。
+                // 此时先不设置放行关闭：如果关机被其他程序取消，保护不应该被永久关掉。
                 break;
 
             case WM_ENDSESSION:
@@ -827,6 +944,11 @@ public static class AntiPopupProtection
 
         public bool CloseProtected;
         public bool ProtectionHookInstalled;
+        public bool ProtectionLogged;
+        public bool CloseWatcherInstalled;
+        public bool ReopenPending;
+        public bool WindowClosed;
+        public Action? ReopenHandler;
         public long AllowHideUntil;
         public long SuppressHealUntil;
         public int BlockedCount;

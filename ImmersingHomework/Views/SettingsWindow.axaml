@@ -19,15 +19,27 @@
                     </Border.IsVisible>
                 </Border>
                 <TextBlock Grid.Column="1" VerticalAlignment="Center">方圆作业板 - 设置</TextBlock>
-                <Button Grid.Column="3" Theme="{StaticResource TransparentButton}" Height="24">
-                    <fa:FASymbolIcon Symbol="More"/>
-                    <Button.Flyout>
-                        <fa:FAMenuFlyout>
-                            <fa:FAMenuFlyoutItem Text="创建桌面快捷方式" IconSource="Home" Click="CreateDesktopShortcut_MenuFlyoutItem_OnClick"/>
-                            <fa:FAMenuFlyoutItem Text="创建开始菜单快捷方式" IconSource="AllApps" Click="CreateStartMenuShortcut_FAMenuFlyoutItem_OnClick"/>
-                        </fa:FAMenuFlyout>
-                    </Button.Flyout>
-                </Button>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4">
+                    <!-- 进阶 / 强力档会拦截系统标题栏的关闭消息，这里提供一个程序内关闭入口 -->
+                    <Button Theme="{StaticResource TransparentButton}" Height="24" Width="32"
+                            ToolTip.Tip="关闭设置" Click="CloseSettingsButton_OnClick">
+                        <Button.IsVisible>
+                            <OnPlatform Default="False">
+                                <On Options="Windows" Content="True" />
+                            </OnPlatform>
+                        </Button.IsVisible>
+                        <fa:FASymbolIcon Symbol="Dismiss"/>
+                    </Button>
+                    <Button Theme="{StaticResource TransparentButton}" Height="24">
+                        <fa:FASymbolIcon Symbol="More"/>
+                        <Button.Flyout>
+                            <fa:FAMenuFlyout>
+                                <fa:FAMenuFlyoutItem Text="创建桌面快捷方式" IconSource="Home" Click="CreateDesktopShortcut_MenuFlyoutItem_OnClick"/>
+                                <fa:FAMenuFlyoutItem Text="创建开始菜单快捷方式" IconSource="AllApps" Click="CreateStartMenuShortcut_FAMenuFlyoutItem_OnClick"/>
+                            </fa:FAMenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
                 <Border Grid.Column="4" Width="140" Classes="custom-titlebar-only"/>
             </Grid>
         </Border>

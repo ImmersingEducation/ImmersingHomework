@@ -48,6 +48,29 @@ public partial class SettingsWindow : FAAppWindow
         }
     }
 
+    public string? CurrentPageTag => (NavigationView.SelectedItem as FANavigationViewItem)?.Tag as string;
+
+    public void SelectPage(string? tag)
+    {
+        if (string.IsNullOrEmpty(tag))
+            return;
+
+        foreach (var item in NavigationView.MenuItems)
+        {
+            if (item is FANavigationViewItem { Tag: string itemTag } && itemTag == tag)
+            {
+                NavigationView.SelectedItem = item;
+                return;
+            }
+        }
+    }
+
+    private void CloseSettingsButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        // 程序内 Close() 不走系统关闭消息，因此不会触发反弹窗的“关闭后重开”，可以正常关闭设置窗口。
+        Close();
+    }
+
     private void NavigationView_SelectionChanged(object? sender, FANavigationViewSelectionChangedEventArgs e)
     {
         if (NavigationView.SelectedItem is not FANavigationViewItem { Tag: string tag }) return;

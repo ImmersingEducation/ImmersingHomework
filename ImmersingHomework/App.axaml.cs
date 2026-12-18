@@ -28,6 +28,7 @@ public partial class App : Application
     private MainWindow? _mainWindow;
     private FloatingButtonWindow? _floatingButtonWindow;
     private SettingsWindow? _settingsWindow;
+    private string? _lastSettingsPageTag;
     private IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
     private TrayIcon? _trayIcon;
 
@@ -84,8 +85,16 @@ public partial class App : Application
             if (!Program.IsSingleInstance)
             {
                 _logger.Warning("检测到已有实例运行，显示多实例提示窗口");
-                desktop.MainWindow = new InstanceAlreadyRunningWindow();
-                desktop.MainWindow.Show();
+                // 保护档下外部关闭提示窗口时要能立刻重开，因此不能让默认的“最后一个窗口关闭即退出”
+                // 提前结束进程；此时改为显式退出，点击“确定”由提示窗口主动退出应用。
+                // 未开启保护时保留默认行为，用户点标题栏关闭即可正常退出。
+                if (OperatingSystem.IsWindows() &&
+                    AppSettings.Instance.AntiPopupLevel.Value >= AntiPopupLevel.Enhanced)
+                {
+                    desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                }
+
+                ShowInstanceAlreadyRunningWindow();
                 base.OnFrameworkInitializationCompleted();
                 return;
             }
@@ -160,9 +169,7 @@ public partial class App : Application
             }
             else
             {
-                _welcomeWindow = new WelcomeWindow();
-                _desktopLifetime.MainWindow = _welcomeWindow;
-                _welcomeWindow.Show();
+                ShowWelcomeWindow();
             }
 
             if (!AppSettings.Instance.FirstLaunch)
@@ -291,17 +298,28 @@ public partial class App : Application
 
     private void ShowExceptionWindow(Exception ex)
     {
+        ShowExceptionWindow(ex.ToString());
+    }
+
+    private void ShowExceptionWindow(string stackTrace)
+    {
         try
         {
-            var window = new ExceptionWindow(ex.ToString())
+            var window = new ExceptionWindow(stackTrace)
             {
                 // 主窗口是全屏的，不居中就容易藏在后面；这里不能用 CenterOwner，因为 MainWindow 是浮窗
                 WindowStartupLocation = WindowStartupLocation.CenterScreen
             };
 
-            // 窗口关闭即视为本次处理结束，下一次异常仍可再次提醒
-            window.Closed += (_, _) => _isHandlingFatalException = false;
+            // 窗口关闭即视为本次处理结束，下一次异常仍可再次提醒；
+            // 但被外部关闭时马上会重建同一个异常窗口，此时不能提前清掉处理中标记。
+            window.Closed += (_, _) =>
+            {
+                if (!AntiPopupProtection.IsReopenPending(window))
+                    _isHandlingFatalException = false;
+            };
 
+            AntiPopupProtection.RegisterReopenHandler(window, () => ShowExceptionWindow(stackTrace));
             window.Show();
         }
         catch (Exception windowEx)
@@ -309,6 +327,32 @@ public partial class App : Application
             _isHandlingFatalException = false;
             _logger.Error(windowEx, "显示异常窗口失败");
         }
+    }
+
+    private void ShowWelcomeWindow(int initialStepIndex = 0)
+    {
+        if (_desktopLifetime is null)
+            return;
+
+        var window = new WelcomeWindow();
+        if (initialStepIndex > 0)
+            window.CurrentStepIndex = initialStepIndex;
+
+        _welcomeWindow = window;
+        _desktopLifetime.MainWindow = window;
+        AntiPopupProtection.RegisterReopenHandler(window, () => ShowWelcomeWindow(window.CurrentStepIndex));
+        window.Show();
+    }
+
+    private void ShowInstanceAlreadyRunningWindow()
+    {
+        if (_desktopLifetime is null)
+            return;
+
+        var window = new InstanceAlreadyRunningWindow();
+        _desktopLifetime.MainWindow = window;
+        AntiPopupProtection.RegisterReopenHandler(window, ShowInstanceAlreadyRunningWindow);
+        window.Show();
     }
 
     private void ApplyLaunchAtStartupSetting(IPlatformService platformService)
@@ -472,7 +516,9 @@ public partial class App : Application
         if (_settingsWindow == null)
         {
             _settingsWindow = Services.GetRequiredService<SettingsWindow>();
-            _settingsWindow.Closed += (s, e) => _settingsWindow = null;
+            _settingsWindow.SelectPage(_lastSettingsPageTag);
+            _settingsWindow.Closed += SettingsWindow_Closed;
+            AntiPopupProtection.RegisterReopenHandler(_settingsWindow, OpenSettingsWindow);
             _settingsWindow.Show();
         }
         else
@@ -480,6 +526,14 @@ public partial class App : Application
             _settingsWindow.Activate();
             _settingsWindow.Show();
         }
+    }
+
+    private void SettingsWindow_Closed(object? sender, EventArgs e)
+    {
+        if (sender is SettingsWindow settingsWindow)
+            _lastSettingsPageTag = settingsWindow.CurrentPageTag;
+
+        _settingsWindow = null;
     }
 
     public void OpenHomeworkAssignmentRemindWindow()
@@ -493,6 +547,7 @@ public partial class App : Application
         try
         {
             var remindWindow = Services.GetRequiredService<HomeworkAssignmentRemindWindow>();
+            AntiPopupProtection.RegisterReopenHandler(remindWindow, OpenHomeworkAssignmentRemindWindow);
             remindWindow.Show();
             remindWindow.Activate();
         }
@@ -504,16 +559,19 @@ public partial class App : Application
 
     private void ToggleFloatingButton()
     {
-        if (_floatingButtonWindow != null)
+        if (_floatingButtonWindow == null)
         {
-            if (_floatingButtonWindow.IsVisible)
-            {
-                HideFloatingButton();
-            }
-            else
-            {
-                ShowFloatingButton();
-            }
+            ShowFloatingButton();
+            return;
+        }
+
+        if (_floatingButtonWindow.IsVisible)
+        {
+            HideFloatingButton();
+        }
+        else
+        {
+            ShowFloatingButton();
         }
     }
 
@@ -579,34 +637,59 @@ public partial class App : Application
 
         if (_mainWindow is null)
         {
-            _mainWindow = Services.GetRequiredService<MainWindow>();
-            // 被希沃管家/课堂观察等外部程序 WM_CLOSE 时不能真的关掉主界面；
+            var mainWindow = Services.GetRequiredService<MainWindow>();
+            _mainWindow = mainWindow;
+            // 被希沃管家/课堂观察等外部程序关闭时，窗口会立刻由 CloseWatcher 重建；
             // 用户仍可通过界面里的最小化按钮隐藏它。
-            AntiPopupProtection.ProtectWindow(_mainWindow);
-            _mainWindow.WindowMinimized += MainWindow_WindowMinimized;
-            _mainWindow.WindowDeactivated += MainWindow_WindowDeactivated;
-            _mainWindow.Closing += MainWindow_Closing;
-            _mainWindow.Closed += MainWindow_Closed;
+            AntiPopupProtection.ProtectWindow(mainWindow);
+            mainWindow.WindowMinimized += MainWindow_WindowMinimized;
+            mainWindow.WindowDeactivated += MainWindow_WindowDeactivated;
+            mainWindow.Closing += MainWindow_Closing;
+            mainWindow.Closed += MainWindow_Closed;
+            AntiPopupProtection.RegisterReopenHandler(mainWindow, ShowMainWindow);
         }
 
-        if (_floatingButtonWindow is null)
-        {
-            var platformService = Services.GetRequiredService<IPlatformService>();
-            _floatingButtonWindow = new FloatingButtonWindow();
-            // 浮窗才是应用真实主窗口，外部关闭它会导致整个进程退出，必须重点保护。
-            AntiPopupProtection.ProtectWindow(_floatingButtonWindow);
-            platformService.SetTopmost(_floatingButtonWindow);
-            platformService.DisableFocus(_floatingButtonWindow);
-            platformService.HideFromTaskbar(_floatingButtonWindow);
-            platformService.HideFromAltTab(_floatingButtonWindow);
-            _floatingButtonWindow.FloatingButtonClicked += FloatingButtonWindow_FloatingButtonClicked;
-            _floatingButtonWindow.Closing += FloatingButtonWindow_Closing;
-            _floatingButtonWindow.Closed += FloatingButtonWindow_Closed;
-        }
+        var createdFloatingWindow = _floatingButtonWindow is null;
+        if (createdFloatingWindow)
+            CreateFloatingButtonWindow();
 
         // 浮窗是真实的主窗口：常驻、不随主界面关闭，用户也关不掉。
         _desktopLifetime.MainWindow = _floatingButtonWindow;
-        _floatingButtonWindow.ShowWithAnimation();
+        if (createdFloatingWindow)
+            _floatingButtonWindow?.ShowWithAnimation();
+    }
+
+    private FloatingButtonWindow CreateFloatingButtonWindow()
+    {
+        if (_desktopLifetime is null)
+            throw new InvalidOperationException("应用桌面生命周期尚未就绪");
+
+        var platformService = Services.GetRequiredService<IPlatformService>();
+        var window = new FloatingButtonWindow();
+        _floatingButtonWindow = window;
+        // 浮窗是应用真实主窗口，外部关闭它会导致整个进程退出，重点保护并在关闭后立刻重建。
+        AntiPopupProtection.ProtectWindow(window);
+        platformService.SetTopmost(window);
+        platformService.DisableFocus(window);
+        platformService.HideFromTaskbar(window);
+        platformService.HideFromAltTab(window);
+        window.FloatingButtonClicked += FloatingButtonWindow_FloatingButtonClicked;
+        window.Closing += FloatingButtonWindow_Closing;
+        window.Closed += FloatingButtonWindow_Closed;
+        AntiPopupProtection.RegisterReopenHandler(window, ReopenFloatingButtonWindow);
+        _desktopLifetime.MainWindow = window;
+        return window;
+    }
+
+    private void ReopenFloatingButtonWindow()
+    {
+        if (_desktopLifetime is null)
+            return;
+
+        if (_floatingButtonWindow is null)
+            CreateFloatingButtonWindow();
+
+        _floatingButtonWindow?.ShowWithAnimation();
     }
 
     private async void MainWindow_WindowMinimized(object? sender, EventArgs e)
@@ -630,23 +713,23 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// 主界面收到关闭请求时先取消。Windows 的进阶 / 强力档下不再隐藏，因为外部拦截器
-    /// 常用 WM_CLOSE 让窗口“露头就秒”；即使 WndProc 拦截失败，也不能让关闭请求直接把
-    /// 主界面藏掉，需要隐藏时走界面里的最小化按钮。未开启保护或非 Windows 时保留
-    /// 原来的“关闭即隐藏”交互。应用退出（Shutdown / 系统关机）时不能取消，否则进程会
-    /// 在窗口关闭请求上卡住。
+    /// 主界面收到关闭请求时的处理。Windows 的进阶 / 强力档不再取消或隐藏：让窗口真正关闭，
+    /// 再由 <see cref="AntiPopupProtection"/> 的监听器在下一轮界面消息里立刻重建并显示，
+    /// 避免外部拦截器因为“窗口关不掉”而升级到结束进程。未开启保护或非 Windows 时保留
+    /// 原来的“关闭即隐藏”交互。应用退出（Shutdown / 系统关机）时直接放行。
     /// </summary>
     private void MainWindow_Closing(object? sender, WindowClosingEventArgs e)
     {
         if (IsExiting(e.CloseReason))
             return;
 
-        e.Cancel = true;
+        // Windows 的进阶 / 强力档：不取消、不隐藏，交给 CloseWatcher 关闭后立刻重开。
+        if (IsCloseProtectedByAntiPopup())
+            return;
 
-        // 未开启进阶 / 强力档、或非 Windows 时，保留原来的“关闭即隐藏”交互。
-        // Windows 的进阶 / 强力档不能在这里 Hide，否则外部 WM_CLOSE 会让主界面直接消失。
-        if (!IsCloseProtectedByAntiPopup())
-            _mainWindow?.Hide();
+        // 未开启保护或非 Windows 时保留“关闭即隐藏”交互。
+        e.Cancel = true;
+        _mainWindow?.Hide();
     }
 
     private void FloatingButtonWindow_Closing(object? sender, WindowClosingEventArgs e)
@@ -655,12 +738,14 @@ public partial class App : Application
         if (IsExiting(e.CloseReason))
             return;
 
-        // Windows 的进阶 / 强力档下，浮窗是真实主窗口：外部 WM_CLOSE 绝不能在这里
-        // 触发整个程序退出。浮窗本身隐藏了任务栏 / Alt+Tab 入口，用户退出统一走托盘菜单。
+        // Windows 的进阶 / 强力档：让浮窗真正关闭，再由 CloseWatcher 立刻重建显示；
+        // 绝不能在这里触发退出，也不能让外部拦截器察觉窗口“关不掉”。
+        if (IsCloseProtectedByAntiPopup())
+            return;
+
         // 其他情况保留原来的行为：用户关闭浮窗等同于退出。
         e.Cancel = true;
-        if (!IsCloseProtectedByAntiPopup())
-            ExitApplication();
+        ExitApplication();
     }
 
     /// <summary>
@@ -730,6 +815,12 @@ public partial class App : Application
 
     private void ShowFloatingButton()
     {
+        if (_desktopLifetime is null)
+            return;
+
+        if (_floatingButtonWindow is null)
+            CreateFloatingButtonWindow();
+
         _floatingButtonWindow?.ShowWithAnimation();
     }
 
