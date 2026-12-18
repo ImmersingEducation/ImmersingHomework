@@ -68,16 +68,32 @@ internal static class WindowsTitleBarDrag
 
         private nint OnWndProc(nint hWnd, uint msg, nint wParam, nint lParam, ref bool handled)
         {
-            if (msg != WM_NCHITTEST || !TryGetTitleBarPoint(_window, lParam, out var point))
-                return 0;
-
-            // 标题栏里可能有按钮、文本框等控件，这些位置必须交还给 Avalonia。
-            if (IsInteractiveAt(_window, point))
+            if (msg != WM_NCHITTEST || !TryGetHitTestResult(_window, lParam, out var result))
                 return 0;
 
             handled = true;
-            return HTCAPTION;
+            return result;
         }
+    }
+
+    /// <summary>
+    /// 计算标题栏拖动区域的命中结果。反弹窗拦截的 WndProc 钩子也会调用这里：
+    /// 原生 WndProc 钩子是 multicast，最终返回值取最后一个回调，拦截钩子必须把
+    /// HTCAPTION 重新作为自己的返回值交给系统，否则标题栏拖动会被返回的 0 覆盖。
+    /// </summary>
+    internal static bool TryGetHitTestResult(Window window, nint lParam, out nint result)
+    {
+        result = 0;
+
+        if (window is not FAAppWindow || !TryGetTitleBarPoint(window, lParam, out var point))
+            return false;
+
+        // 标题栏里可能有按钮、文本框等控件，这些位置必须交还给 Avalonia。
+        if (IsInteractiveAt(window, point))
+            return false;
+
+        result = HTCAPTION;
+        return true;
     }
 
     private static bool TryGetTitleBarPoint(Window window, nint lParam, out Point point)

@@ -40,6 +40,7 @@ public static class AntiPopupProtection
     private const uint WM_GETTEXT = 0x000D;
     private const uint WM_GETTEXTLENGTH = 0x000E;
 
+    private const uint WM_NCHITTEST = 0x0084;
     private const uint WM_SIZE = 0x0005;
     private const uint WM_QUERYENDSESSION = 0x0011;
     private const uint WM_ENDSESSION = 0x0016;
@@ -405,6 +406,15 @@ public static class AntiPopupProtection
 
             Win32Properties.AddWndProcHookCallback(window, (nint _, uint msg, nint wParam, nint lParam, ref bool handled) =>
             {
+                // 与 WindowsTitleBarDrag 的 WndProc 钩子叠加时，multicast 只取最后一个回调的返回值；
+                // 本钩子通常排在拖动钩子之后，必须把标题栏 HTCAPTION 原样返回，否则窗口无法拖动。
+                if (msg == WM_NCHITTEST &&
+                    WindowsTitleBarDrag.TryGetHitTestResult(window, lParam, out var dragResult))
+                {
+                    handled = true;
+                    return dragResult;
+                }
+
                 switch (msg)
                 {
                     case WM_SETTEXT:
@@ -521,6 +531,14 @@ public static class AntiPopupProtection
     private static nint ProtectionWndProc(Window window, HardeningState state, nint hwnd, uint msg,
         nint wParam, nint lParam, ref bool handled)
     {
+        // 本钩子也可能排在标题栏拖动钩子之后；把 HTCAPTION 作为本回调的返回值交给系统。
+        if (msg == WM_NCHITTEST &&
+            WindowsTitleBarDrag.TryGetHitTestResult(window, lParam, out var dragResult))
+        {
+            handled = true;
+            return dragResult;
+        }
+
         switch (msg)
         {
             // WM_CLOSE 不再拦截：让外部关闭真正完成，再由 Closing / Closed 监听器在下一轮
