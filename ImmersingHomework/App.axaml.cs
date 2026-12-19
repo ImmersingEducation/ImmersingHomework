@@ -46,9 +46,14 @@ public partial class App : Application
     public IServiceProvider Services =>
         _services ?? throw new InvalidOperationException("依赖注入容器尚未构建。");
 
-    /// <summary>主界面是否以桌面驻留模式运行（该模式在启动时读取，运行期间不会切换）。</summary>
-    private static bool IsDesktopResident =>
-        AppSettings.Instance.MainViewMode.Value == MainViewMode.DesktopResident;
+    /// <summary>
+    /// 主界面是否以桌面驻留模式运行。模式只在启动时读取并在运行期间固定，
+    /// 设置界面修改后必须重启才会生效，避免运行中的窗口状态与设置不一致。
+    /// </summary>
+    private bool IsDesktopResident { get; set; }
+
+    /// <summary>上一次最小化触发的延迟隐藏令牌，用于取消被恢复主界面取代的隐藏操作。</summary>
+    private int _minimizeHideGeneration;
 
     public override void Initialize()
     {
@@ -89,6 +94,10 @@ public partial class App : Application
         // AppSettings 自带读盘与自动保存，这里提前触发一次懒加载，让后续逻辑可以直接读 Instance
         _ = AppSettings.Instance;
         _logger.Information("应用设置已就绪");
+
+        // 桌面驻留模式只支持 Windows；非 Windows 即使读到该配置也回退到全屏。
+        IsDesktopResident = AppSettings.Instance.MainViewMode.Value == MainViewMode.DesktopResident &&
+                            AppSettings.IsDesktopResidentSupported;
 
         ApplyThemeMode();
         SubscribeToThemeModeChanges();
@@ -616,10 +625,16 @@ public partial class App : Application
 
     private async void MainWindow_WindowMinimized(object? sender, EventArgs e)
     {
-        // 最小化时显示浮窗（桌面驻留模式下浮窗置底），稍后隐藏主界面
+        // 最小化时显示浮窗（桌面驻留模式下浮窗置底），稍后隐藏主界面。
+        // 记录代次：如果这 200ms 内用户点击浮窗/从托盘恢复主界面，恢复操作会递增代次，
+        // 这里的延迟隐藏自行取消，避免刚恢复的主界面又被藏起来。
+        var generation = ++_minimizeHideGeneration;
         ShowFloatingButton();
         await Task.Delay(200);
-        _mainWindow?.Hide();
+        if (generation != _minimizeHideGeneration)
+            return;
+        if (_mainWindow is { WindowState: WindowState.Minimized })
+            _mainWindow.Hide();
     }
 
     private void MainWindow_WindowDeactivated(object? sender, EventArgs e)
@@ -698,6 +713,9 @@ public partial class App : Application
 
         if (IsDesktopResident)
         {
+            // 取消稍后仍会执行的“最小化后隐藏主界面”，否则刚显示的主界面会被再次隐藏。
+            _minimizeHideGeneration++;
+
             // 桌面驻留窗口保持普通窗口状态，位置与尺寸由 MainWindow 自己从设置恢复。
             if (_mainWindow.WindowState == WindowState.Minimized)
                 _mainWindow.WindowState = WindowState.Normal;

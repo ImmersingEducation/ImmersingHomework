@@ -51,6 +51,8 @@ public class WindowsPlatformService : PlatformServiceBase
         };
     }
 
+    public override bool SupportsBottommost => true;
+
     public override void SetBottommost(Window window, bool enable = true)
     {
         if (!enable)

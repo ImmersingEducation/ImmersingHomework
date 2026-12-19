@@ -86,6 +86,9 @@ public class AppSettings
 
     public ObservableProperty<MainViewMode> MainViewMode { get; set; } = new(Enums.MainViewMode.FullScreen);
 
+    /// <summary>当前平台是否支持桌面驻留模式（仅 Windows）。</summary>
+    public static bool IsDesktopResidentSupported => OperatingSystem.IsWindows();
+
     /// <summary>
     /// 桌面驻留模式下主界面窗口左上角的屏幕横坐标（物理像素）。
     /// 为 <see langword="null"/> 时表示尚未保存过位置，启动时居中显示。
@@ -220,7 +223,14 @@ public class AppSettings
         ThemeMode.Value = loaded.ThemeMode.Value;
         ThemeAccentColor.Value = loaded.ThemeAccentColor.Value;
         TeachingSecurityMode.Value = loaded.TeachingSecurityMode.Value;
-        MainViewMode.Value = loaded.MainViewMode.Value;
+
+        // 桌面驻留模式只支持 Windows，非 Windows 上即使配置文件里写着该模式也回退到全屏。
+        var mainViewMode = loaded.MainViewMode.Value;
+        if (!Enum.IsDefined(mainViewMode) ||
+            (mainViewMode == Enums.MainViewMode.DesktopResident && !OperatingSystem.IsWindows()))
+            mainViewMode = Enums.MainViewMode.FullScreen;
+
+        MainViewMode.Value = mainViewMode;
         MainWindowX.Value = loaded.MainWindowX.Value;
         MainWindowY.Value = loaded.MainWindowY.Value;
         MainWindowWidth.Value = Math.Clamp(loaded.MainWindowWidth.Value, 640, 10000);

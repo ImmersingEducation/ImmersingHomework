@@ -20,6 +20,9 @@ public partial class MainViewSettingsPage : UserControl
 {
     private readonly ILogger _logger = Log.ForContext<MainViewSettingsPage>();
 
+    /// <summary>Refresh 期间设置 ComboBox 会触发 SelectionChanged，用它避免误弹重启提示。</summary>
+    private bool _isRefreshingMainViewMode;
+
     public MainViewSettingsPage()
     {
         _logger.Debug("MainViewSettingsPage 初始化");
@@ -33,7 +36,26 @@ public partial class MainViewSettingsPage : UserControl
 
     public void Refresh()
     {
-        MainViewModeComboBox.SelectedIndex = (int)AppSettings.Instance.MainViewMode.Value;
+        // 桌面驻留模式仅 Windows 支持；非 Windows 上禁用该选项并回退到全屏。
+        MainViewModeComboBox.IsEnabled = AppSettings.IsDesktopResidentSupported;
+
+        _isRefreshingMainViewMode = true;
+        try
+        {
+            var currentMode = AppSettings.Instance.MainViewMode.Value;
+            if (!AppSettings.IsDesktopResidentSupported && currentMode == MainViewMode.DesktopResident)
+            {
+                currentMode = MainViewMode.FullScreen;
+                AppSettings.Instance.MainViewMode.Value = currentMode;
+            }
+
+            MainViewModeComboBox.SelectedIndex = (int)currentMode;
+        }
+        finally
+        {
+            _isRefreshingMainViewMode = false;
+        }
+
         MainViewColumnNumericUpDown.Value = AppSettings.Instance.MainViewColumns.Value;
         MainViewTitleTextBox.Text = AppSettings.Instance.MainViewTitleText.Value;
 
@@ -69,17 +91,28 @@ public partial class MainViewSettingsPage : UserControl
         if (MainViewModeComboBox.SelectedIndex < 0)
             return;
 
-        var mode = (MainViewMode)MainViewModeComboBox.SelectedIndex;
-        if (AppSettings.Instance.MainViewMode.Value == mode)
+        if (_isRefreshingMainViewMode)
             return;
 
-        _logger.Information("主界面显示模式变更: {Mode}", mode);
-        AppSettings.Instance.MainViewMode.Value = mode;
+        var mode = (MainViewMode)MainViewModeComboBox.SelectedIndex;
+        if (!AppSettings.IsDesktopResidentSupported && mode == MainViewMode.DesktopResident)
+        {
+            RestoreModeSelection(MainViewMode.FullScreen);
+            return;
+        }
+
+        var previousMode = AppSettings.Instance.MainViewMode.Value;
+        if (previousMode == mode)
+            return;
 
         // 显示模式决定主窗口是全屏还是桌面驻留窗口，只能在启动时应用，因此提示重启。
+        // 先弹窗确认，用户取消时恢复原选中项，避免设置被静默改写。
         var window = TopLevel.GetTopLevel(this) as Window;
         if (window is null)
+        {
+            RestoreModeSelection(previousMode);
             return;
+        }
 
         var dialog = new FAContentDialog
         {
@@ -89,8 +122,28 @@ public partial class MainViewSettingsPage : UserControl
             CloseButtonText = "取消"
         };
         var result = await dialog.ShowAsync(window);
-        if (result is FAContentDialogResult.Primary)
-            ((App)Application.Current!).RestartApplication();
+        if (result is not FAContentDialogResult.Primary)
+        {
+            RestoreModeSelection(previousMode);
+            return;
+        }
+
+        _logger.Information("主界面显示模式变更: {Mode}", mode);
+        AppSettings.Instance.MainViewMode.Value = mode;
+        ((App)Application.Current!).RestartApplication();
+    }
+
+    private void RestoreModeSelection(MainViewMode mode)
+    {
+        _isRefreshingMainViewMode = true;
+        try
+        {
+            MainViewModeComboBox.SelectedIndex = (int)mode;
+        }
+        finally
+        {
+            _isRefreshingMainViewMode = false;
+        }
     }
 
     private void AdvancedMaterialSwitch_OnIsCheckedChanged(object? sender, RoutedEventArgs e)

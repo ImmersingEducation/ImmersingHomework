@@ -61,8 +61,15 @@ public partial class MainWindow : Window
     /// <summary>正在应用设置中的窗口位置/尺寸，避免回写事件覆盖用户刚保存的值。</summary>
     private bool _isApplyingDesktopResidentBounds;
 
-    private static bool IsDesktopResidentMode =>
+    /// <summary>
+    /// 桌面驻留模式是否在启动时启用并已固定下来。运行期间修改设置不会改变该窗口形态，
+    /// 且非 Windows 平台不支持桌面驻留模式。
+    /// </summary>
+    private readonly bool _isDesktopResidentMode =
+        AppSettings.IsDesktopResidentSupported &&
         AppSettings.Instance.MainViewMode.Value == MainViewMode.DesktopResident;
+
+    private bool IsDesktopResidentMode => _isDesktopResidentMode;
 
     /// <summary>
     /// 主抽屉的状态
@@ -406,6 +413,8 @@ public partial class MainWindow : Window
         Height = Math.Clamp(AppSettings.Instance.MainWindowHeight.Value,
             DesktopResidentMinHeight, DesktopResidentMaxSize);
 
+        // 在显示前先按设置确定位置；Opened 后再补一次，防止系统在首次显示时改回默认位置。
+        ApplyDesktopResidentBoundsOnce();
         Opened += (_, _) => ApplyDesktopResidentBoundsOnce();
         PositionChanged += MainWindow_OnDesktopResidentPositionChanged;
         SizeChanged += MainWindow_OnDesktopResidentSizeChanged;
@@ -517,7 +526,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_OnDesktopResidentPositionChanged(object? sender, PixelPointEventArgs e)
     {
-        if (!IsDesktopResidentMode || _isApplyingDesktopResidentBounds)
+        if (!IsDesktopResidentMode || !_desktopResidentBoundsApplied || _isApplyingDesktopResidentBounds)
             return;
 
         AppSettings.Instance.MainWindowX.Value = e.Point.X;
@@ -526,7 +535,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_OnDesktopResidentSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if (!IsDesktopResidentMode || _isApplyingDesktopResidentBounds)
+        if (!IsDesktopResidentMode || !_desktopResidentBoundsApplied || _isApplyingDesktopResidentBounds)
             return;
 
         AppSettings.Instance.MainWindowWidth.Value =

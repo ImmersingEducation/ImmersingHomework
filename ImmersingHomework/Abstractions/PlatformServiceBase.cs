@@ -8,6 +8,8 @@ public abstract class PlatformServiceBase : IPlatformService
     protected readonly ILogger Logger = Log.ForContext<PlatformServiceBase>();
     public abstract void SetTopmost(Window window, bool enable =  true);
 
+    public virtual bool SupportsBottommost => false;
+
     public virtual void SetBottommost(Window window, bool enable = true)
     {
         // 通用实现只能保证窗口不置顶；支持原生置底的平台会覆盖此方法。
