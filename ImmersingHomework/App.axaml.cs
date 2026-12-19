@@ -575,9 +575,15 @@ public partial class App : Application
             _mainWindow.Closing += MainWindow_Closing;
             _mainWindow.Closed += MainWindow_Closed;
 
-            // 桌面驻留窗口需要留在所有普通窗口的底层；全屏模式保持原来的 z-order 行为。
+            // 桌面驻留窗口需要留在所有普通窗口的底层，并像桌面组件一样
+            // 从任务栏和 Alt+Tab 切换列表中隐藏；全屏模式保持原来的行为。
             if (IsDesktopResident)
-                Services.GetRequiredService<IPlatformService>().SetBottommost(_mainWindow);
+            {
+                var platformService = Services.GetRequiredService<IPlatformService>();
+                platformService.SetBottommost(_mainWindow);
+                platformService.HideFromTaskbar(_mainWindow);
+                platformService.HideFromAltTab(_mainWindow);
+            }
         }
 
         if (IsDesktopResident)
