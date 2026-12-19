@@ -170,6 +170,19 @@ public static class AntiPopupProtection
     }
 
     /// <summary>
+    /// 在程序自己准备把窗口放到底层（桌面驻留模式）前调用。
+    /// 反弹窗拦截会阻止外部的 <c>HWND_BOTTOM</c> 请求，这里只放行紧接着的一次应用主动置底。
+    /// </summary>
+    public static void AllowNextBottommost(Window window)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var state = States.GetOrCreateValue(window);
+        state.AllowNextBottommost = true;
+    }
+
+    /// <summary>
     /// 应用真正退出 / 重启 / 系统关机时调用，放行被保护窗口的关闭请求。
     /// </summary>
     public static void AllowCloseForShutdown()
@@ -646,11 +659,19 @@ public static class AntiPopupProtection
 
             if (pos.hwndInsertAfter == HWND_BOTTOM)
             {
-                // 拦截器经常用 SetWindowPos(HWND_BOTTOM) 把窗口压到桌面/任务栏后面。
-                // 窗口原本是 Topmost 就恢复 Topmost，否则至少放回普通窗口的最上层。
-                pos.hwndInsertAfter = window.Topmost ? HWND_TOPMOST : HWND_TOP;
-                pos.flags &= ~SWP_NOZORDER;
-                changed = true;
+                if (state.AllowNextBottommost)
+                {
+                    // 桌面驻留模式由程序自己发起的置底请求，放行并消费掉这次许可。
+                    state.AllowNextBottommost = false;
+                }
+                else
+                {
+                    // 拦截器经常用 SetWindowPos(HWND_BOTTOM) 把窗口压到桌面/任务栏后面。
+                    // 窗口原本是 Topmost 就恢复 Topmost，否则至少放回普通窗口的最上层。
+                    pos.hwndInsertAfter = window.Topmost ? HWND_TOPMOST : HWND_TOP;
+                    pos.flags &= ~SWP_NOZORDER;
+                    changed = true;
+                }
             }
 
             if (state.HasLastGoodRect && GetWindowRect(pos.hwnd, out var current))
@@ -968,6 +989,7 @@ public static class AntiPopupProtection
         public bool WindowClosed;
         public Action? ReopenHandler;
         public long AllowHideUntil;
+        public bool AllowNextBottommost;
         public long SuppressHealUntil;
         public int BlockedCount;
 

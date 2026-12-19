@@ -48,6 +48,15 @@ public partial class App : Application
     public IServiceProvider Services =>
         _services ?? throw new InvalidOperationException("依赖注入容器尚未构建。");
 
+    /// <summary>
+    /// 主界面是否以桌面驻留模式运行。模式只在启动时读取并在运行期间固定，
+    /// 设置界面修改后必须重启才会生效，避免运行中的窗口状态与设置不一致。
+    /// </summary>
+    private bool IsDesktopResident { get; set; }
+
+    /// <summary>上一次最小化触发的延迟隐藏令牌，用于取消被恢复主界面取代的隐藏操作。</summary>
+    private int _minimizeHideGeneration;
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -100,6 +109,9 @@ public partial class App : Application
             }
         }
 
+        // 桌面驻留模式只支持 Windows；非 Windows 即使读到该配置也回退到全屏。
+        IsDesktopResident = AppSettings.Instance.MainViewMode.Value == MainViewMode.DesktopResident &&
+                            AppSettings.IsDesktopResidentSupported;
         ApplyThemeMode();
         SubscribeToThemeModeChanges();
 
@@ -159,9 +171,16 @@ public partial class App : Application
 
                 SetupTrayIcon();
 
-                if (AppSettings.Instance.EnableClassIslandIPCService.Value &&
-                    classIslandService.IsCurrentTimeBeforeFirstClass() &&
-                    AppSettings.Instance.ShowHomeworkBeforeFirstClassNextDay.Value)
+                // 桌面驻留模式主界面本身就是常驻窗口，启动后直接显示；
+                // 全屏模式保持原有逻辑，仅在需要时按联动设置唤起。
+                if (IsDesktopResident)
+                {
+                    _logger.Information("桌面驻留模式，启动时显示主界面");
+                    ShowMainWindow();
+                }
+                else if (AppSettings.Instance.EnableClassIslandIPCService.Value &&
+                         classIslandService.IsCurrentTimeBeforeFirstClass() &&
+                         AppSettings.Instance.ShowHomeworkBeforeFirstClassNextDay.Value)
                 {
                     _logger.Information("当前时间在第一节课前，显示主界面");
                     ShowMainWindow();
@@ -647,11 +666,28 @@ public partial class App : Application
             mainWindow.Closing += MainWindow_Closing;
             mainWindow.Closed += MainWindow_Closed;
             AntiPopupProtection.RegisterReopenHandler(mainWindow, ShowMainWindow);
+
+            // 桌面驻留窗口需要留在所有普通窗口的底层，并像桌面组件一样
+            // 从任务栏和 Alt+Tab 切换列表中隐藏；全屏模式保持原来的行为。
+            if (IsDesktopResident)
+            {
+                var platformService = Services.GetRequiredService<IPlatformService>();
+                platformService.SetBottommost(mainWindow);
+                platformService.HideFromTaskbar(mainWindow);
+                platformService.HideFromAltTab(mainWindow);
+            }
         }
 
         var createdFloatingWindow = _floatingButtonWindow is null;
         if (createdFloatingWindow)
             CreateFloatingButtonWindow();
+
+        if (IsDesktopResident)
+        {
+            // 桌面驻留模式启动时只显示主界面，浮窗仅在主界面最小化后显示。
+            _desktopLifetime.MainWindow = _mainWindow;
+            return;
+        }
 
         // 浮窗是真实的主窗口：常驻、不随主界面关闭，用户也关不掉。
         _desktopLifetime.MainWindow = _floatingButtonWindow;
@@ -669,7 +705,10 @@ public partial class App : Application
         _floatingButtonWindow = window;
         // 浮窗是应用真实主窗口，外部关闭它会导致整个进程退出，重点保护并在关闭后立刻重建。
         AntiPopupProtection.ProtectWindow(window);
-        platformService.SetTopmost(window);
+        if (IsDesktopResident)
+            platformService.SetBottommost(window);
+        else
+            platformService.SetTopmost(window);
         platformService.DisableFocus(window);
         platformService.HideFromTaskbar(window);
         platformService.HideFromAltTab(window);
@@ -694,14 +733,20 @@ public partial class App : Application
 
     private async void MainWindow_WindowMinimized(object? sender, EventArgs e)
     {
+        // 最小化时显示浮窗（桌面驻留模式下浮窗置底），稍后隐藏主界面。
+        // 记录代次：如果这 200ms 内用户点击浮窗/从托盘恢复主界面，恢复操作会递增代次，
+        // 这里的延迟隐藏自行取消，避免刚恢复的主界面又被藏起来。
+        var generation = ++_minimizeHideGeneration;
+        var minimizedWindow = _mainWindow;
         ShowFloatingButton();
-        // 等待一小段时间让浮窗显示完成，然后隐藏主窗口
         await Task.Delay(200);
-        if (_mainWindow is not null)
-        {
-            AntiPopupProtection.AllowNextHide(_mainWindow);
-            _mainWindow.Hide();
-        }
+        if (generation != _minimizeHideGeneration ||
+            !ReferenceEquals(_mainWindow, minimizedWindow) ||
+            minimizedWindow is not { IsVisible: true })
+            return;
+
+        AntiPopupProtection.AllowNextHide(minimizedWindow);
+        minimizedWindow.Hide();
     }
 
     private void MainWindow_WindowDeactivated(object? sender, EventArgs e)
@@ -797,7 +842,24 @@ public partial class App : Application
             CreateMainWindows();
         if (_mainWindow is null) return;
 
-        _mainWindow.WindowState = WindowState.FullScreen;
+        if (IsDesktopResident)
+        {
+            // 取消稍后仍会执行的“最小化后隐藏主界面”，否则刚显示的主界面会被再次隐藏。
+            _minimizeHideGeneration++;
+
+            // 桌面驻留窗口保持普通窗口状态，位置与尺寸由 MainWindow 自己从设置恢复。
+            if (_mainWindow.WindowState == WindowState.Minimized)
+                _mainWindow.WindowState = WindowState.Normal;
+
+            // 重新显示主界面时收起浮窗。
+            if (_floatingButtonWindow is { IsVisible: true })
+                HideFloatingButton();
+        }
+        else
+        {
+            _mainWindow.WindowState = WindowState.FullScreen;
+        }
+
         _mainWindow.Activate();
         _mainWindow.Show();
         // 每次打开主界面都重新加载并播放卡片入场动画。

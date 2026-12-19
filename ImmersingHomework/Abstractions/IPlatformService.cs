@@ -10,6 +10,12 @@ public interface IPlatformService
 {
     void SetTopmost(Window window, bool enable = true);
 
+    /// <summary>当前平台是否支持原生窗口置底（桌面驻留模式依赖该能力）。</summary>
+    bool SupportsBottommost { get; }
+
+    /// <summary>把窗口放到所有普通窗口的底层（桌面驻留模式的“置底”）。</summary>
+    void SetBottommost(Window window, bool enable = true);
+
     void DisableFocus(Window window);
 
     void HideFromTaskbar(Window window);

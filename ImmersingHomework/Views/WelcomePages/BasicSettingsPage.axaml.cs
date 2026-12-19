@@ -30,6 +30,11 @@ public partial class BasicSettingsPage : UserControl
         LaunchAtStartupSwitch.IsChecked = AppSettings.Instance.LaunchAtStartup.Value;
         UrlSchemaRegisteredSwitch.IsChecked = AppSettings.Instance.UrlSchemaRegistered.Value;
         FloatingWindowSideComboBox.SelectedIndex = (int)AppSettings.Instance.FloatingWindowLeftOrRight.Value;
+
+        // 桌面驻留模式下最小化后仍会显示浮窗作为入口，因此浮窗位置设置保持可用。
+        FloatingWindowSideExpander.IsEnabled = true;
+        FloatingWindowSideExpander.Description = "选择浮窗显示在屏幕左侧还是右侧。";
+
         RefreshThemeAccentColor();
     }
 
