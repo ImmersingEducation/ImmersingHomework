@@ -482,7 +482,8 @@ public partial class App : Application
         {
             _trayIcon = trayIcons[0];
             _trayIcon.ToolTipText = "方圆作业板";
-            
+            _trayIcon.Clicked += TrayIcon_Clicked;
+
             if (_trayIcon.Menu != null && _trayIcon.Menu.Items.Count > 0)
             {
                 foreach (var item in _trayIcon.Menu.Items)
@@ -494,6 +495,12 @@ public partial class App : Application
                 }
             }
         }
+    }
+
+    private void TrayIcon_Clicked(object? sender, EventArgs e)
+    {
+        if (sender is TrayIcon trayIcon)
+            TrayIconLeftClickMenu.Show(trayIcon);
     }
 
     private void TrayMenuItem_Click(object? sender, EventArgs e)
