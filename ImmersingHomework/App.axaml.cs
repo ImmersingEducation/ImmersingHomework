@@ -586,24 +586,27 @@ public partial class App : Application
             }
         }
 
-        if (IsDesktopResident)
-        {
-            // 桌面驻留模式不显示浮窗，主界面直接常驻桌面。
-            _desktopLifetime.MainWindow = _mainWindow;
-            return;
-        }
-
         if (_floatingButtonWindow is null)
         {
             var platformService = Services.GetRequiredService<IPlatformService>();
             _floatingButtonWindow = new FloatingButtonWindow();
-            platformService.SetTopmost(_floatingButtonWindow);
+            if (IsDesktopResident)
+                platformService.SetBottommost(_floatingButtonWindow);
+            else
+                platformService.SetTopmost(_floatingButtonWindow);
             platformService.DisableFocus(_floatingButtonWindow);
             platformService.HideFromTaskbar(_floatingButtonWindow);
             platformService.HideFromAltTab(_floatingButtonWindow);
             _floatingButtonWindow.FloatingButtonClicked += FloatingButtonWindow_FloatingButtonClicked;
             _floatingButtonWindow.Closing += FloatingButtonWindow_Closing;
             _floatingButtonWindow.Closed += FloatingButtonWindow_Closed;
+        }
+
+        if (IsDesktopResident)
+        {
+            // 桌面驻留模式启动时只显示主界面，浮窗仅在主界面最小化后显示。
+            _desktopLifetime.MainWindow = _mainWindow;
+            return;
         }
 
         // 浮窗是真实的主窗口：常驻、不随主界面关闭，用户也关不掉。
@@ -613,15 +616,8 @@ public partial class App : Application
 
     private async void MainWindow_WindowMinimized(object? sender, EventArgs e)
     {
-        // 桌面驻留模式没有浮窗，最小化即隐藏主界面，之后仍可从托盘重新打开。
-        if (IsDesktopResident)
-        {
-            _mainWindow?.Hide();
-            return;
-        }
-
+        // 最小化时显示浮窗（桌面驻留模式下浮窗置底），稍后隐藏主界面
         ShowFloatingButton();
-        // 等待一小段时间让浮窗显示完成，然后隐藏主窗口
         await Task.Delay(200);
         _mainWindow?.Hide();
     }
@@ -705,6 +701,10 @@ public partial class App : Application
             // 桌面驻留窗口保持普通窗口状态，位置与尺寸由 MainWindow 自己从设置恢复。
             if (_mainWindow.WindowState == WindowState.Minimized)
                 _mainWindow.WindowState = WindowState.Normal;
+
+            // 重新显示主界面时收起浮窗。
+            if (_floatingButtonWindow is { IsVisible: true })
+                HideFloatingButton();
         }
         else
         {

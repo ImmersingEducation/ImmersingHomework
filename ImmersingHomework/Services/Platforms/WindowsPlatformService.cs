@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using ImmersingHomework.Abstractions;
@@ -68,6 +69,13 @@ public class WindowsPlatformService : PlatformServiceBase
             Apply();
             // 首次显示时窗口尚未完全完成布局，再补一次确保最终 z-order 在底层。
             Dispatcher.UIThread.Post(Apply, DispatcherPriority.Background);
+        };
+
+        // 隐藏后再次显示（例如主界面最小化后显示浮窗）时重新放回底层。
+        window.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Visual.IsVisibleProperty && window.IsVisible)
+                Dispatcher.UIThread.Post(Apply, DispatcherPriority.Background);
         };
 
         // 桌面驻留窗口被点击后 Windows 会把它提到最前，这里重新放回底层。
