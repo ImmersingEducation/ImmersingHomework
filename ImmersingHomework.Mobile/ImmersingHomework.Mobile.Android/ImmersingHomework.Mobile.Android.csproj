@@ -5,8 +5,8 @@
     <SupportedOSPlatformVersion>23</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
     <ApplicationId>com.CompanyName.ImmersingHomework.Mobile</ApplicationId>
-    <ApplicationVersion>50002</ApplicationVersion>
-    <ApplicationDisplayVersion>0.5.0.2</ApplicationDisplayVersion>
+    <ApplicationVersion>60000</ApplicationVersion>
+    <ApplicationDisplayVersion>0.6.0.0</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
   </PropertyGroup>
