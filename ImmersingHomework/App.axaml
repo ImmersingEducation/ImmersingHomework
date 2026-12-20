@@ -24,6 +24,7 @@
         <fa:FluentAvaloniaTheme />
         
         <StyleInclude Source="Styles/GlobalStyles.axaml"/>
+        <StyleInclude Source="Themes/TabStrip.axaml"/>
         
         <Style Selector="Window">
             <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />

@@ -2,21 +2,43 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:fa="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             HorizontalAlignment="Center"
              x:Class="ImmersingHomework.Controls.ShareDialogContent">
-    <StackPanel Spacing="8" Margin="0,8,0,0">
-        <TextBlock Text="请选择要导出的文件格式："/>
-        <Button x:Name="ImageButton"
-                Content="导出为图片"
-                HorizontalAlignment="Stretch"
-                Click="ImageButton_OnClick"/>
-        <Button x:Name="PdfButton"
-                Content="导出为 PDF"
-                HorizontalAlignment="Stretch"
-                Click="PdfButton_OnClick"/>
-        <Button x:Name="QrCodeButton"
-                Content="通过二维码导出到其它设备"
-                HorizontalAlignment="Stretch"
-                Click="QrCodeButton_OnClick"/>
+    <UserControl.Styles>
+        <Style Selector="TabStrip.compact TabStripItem">
+            <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="TextElement.FontSize" Value="14"/>
+                <Setter Property="TextElement.FontWeight" Value="Medium"/>
+            </Style>
+            <Setter Property="MinHeight" Value="28"/>
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Spacing="8" Margin="0 8 0 0" HorizontalAlignment="Stretch">
+        <TextBlock Text="请选择要导出的文件格式"/>
+        <TabStrip x:Name="ExportFileTypeTabStrip"
+                  Classes="compact"
+                  Theme="{StaticResource TabStripStyle}"
+                  SelectionChanged="ExportFileTypeTabStrip_OnSelectionChanged">
+            <TabStripItem>图片</TabStripItem>
+            <TabStripItem>PDF</TabStripItem>
+            <TabStripItem>二维码</TabStripItem>
+        </TabStrip>
+        <Grid x:Name="ImageOptionsPanel"
+              ColumnDefinitions="Auto,*"
+              HorizontalAlignment="Stretch">
+            <TextBlock Grid.Column="0"
+                       Margin="0 0 8 0"
+                       VerticalAlignment="Center">图片列数</TextBlock>
+            <NumericUpDown x:Name="ImageColumnCountInput"
+                           Grid.Column="1"
+                           Minimum="1"
+                           Maximum="6"
+                           Increment="1"
+                           FormatString="0"
+                           ClipValueToMinMax="True"
+                           HorizontalAlignment="Stretch"/>
+        </Grid>
     </StackPanel>
 </UserControl>

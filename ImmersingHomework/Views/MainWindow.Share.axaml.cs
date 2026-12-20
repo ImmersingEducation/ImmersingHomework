@@ -16,20 +16,20 @@ public partial class MainWindow : Window
         var homework = _storageService.Load(Date);
         if (homework is null) return;
 
-        var exportFormat = await ShareDialogContent.ShowFormatDialogAsync(this);
-        if (exportFormat is null) return;
+        var shareResult = await ShareDialogContent.ShowFormatDialogAsync(this);
+        if (shareResult is null) return;
 
+        var exportFormat = shareResult.Format;
         try
         {
             if (exportFormat == ExportFormat.Image)
             {
-                var columnCount = await ShareDialogContent.ShowImageExportColumnDialogAsync(this);
-                if (columnCount is null) return;
+                var columnCount = shareResult.ImageColumns;
 
                 var outputPath = $"Outputs/{Date:yyyy-MM-dd}_{DateTime.Now:HH-mm-ss}.png";
                 var exportView = new HomeworkExportView();
-                exportView.SetHomework(homework, columnCount.Value);
-                var exportWidth = HomeworkExportView.GetImageWidth(columnCount.Value);
+                exportView.SetHomework(homework, columnCount);
+                var exportWidth = HomeworkExportView.GetImageWidth(columnCount);
                 HomeworkImageService.SaveControlImage(exportView, exportWidth, outputPath);
                 ShowSuccess("图片已导出", Path.GetFullPath(outputPath));
                 await ShareDialogContent.ShowExportResultDialogAsync(

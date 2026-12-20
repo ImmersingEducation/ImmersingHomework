@@ -19,28 +19,64 @@ public partial class ShareDialogContent : UserControl
 {
     private static Bitmap? _clipboardBitmap;
 
-    private FAContentDialog? _dialog;
-
     public ExportFormat? SelectedFormat { get; private set; }
 
     public ShareDialogContent()
     {
         InitializeComponent();
+
+        var defaultColumns = Math.Clamp(AppSettings.Instance.MainViewColumns.Value, 1, 6);
+        ImageColumnCountInput.Value = defaultColumns;
+        ExportFileTypeTabStrip.SelectedIndex = 0;
+        UpdateFormatSelection();
     }
 
-    public static async Task<ExportFormat?> ShowFormatDialogAsync(Window owner)
+    public static async Task<ShareDialogResult?> ShowFormatDialogAsync(Window owner)
     {
         var content = new ShareDialogContent();
         var dialog = new FAContentDialog
         {
             Title = "选择导出格式",
             Content = content,
+            PrimaryButtonText = "导出",
             CloseButtonText = "取消"
         };
-        content._dialog = dialog;
+
+        ShareDialogResult? result = null;
+        dialog.PrimaryButtonClick += (_, _) =>
+        {
+            var format = content.SelectedFormat ?? ExportFormat.Image;
+            var columns = content.GetSelectedImageColumns();
+            result = new ShareDialogResult(format, columns);
+            dialog.Hide();
+        };
         dialog.CloseButtonClick += (_, _) => dialog.Hide();
         await dialog.ShowAsync(owner);
-        return content.SelectedFormat;
+        return result;
+    }
+
+    private void ExportFileTypeTabStrip_OnSelectionChanged(object? sender, SelectionChangedEventArgs e) =>
+        UpdateFormatSelection();
+
+    private void UpdateFormatSelection()
+    {
+        if (ImageOptionsPanel is null) return;
+
+        SelectedFormat = ExportFileTypeTabStrip.SelectedIndex switch
+        {
+            0 => ExportFormat.Image,
+            1 => ExportFormat.Pdf,
+            2 => ExportFormat.QrCode,
+            _ => null
+        };
+        ImageOptionsPanel.IsVisible = SelectedFormat == ExportFormat.Image;
+    }
+
+    private int GetSelectedImageColumns()
+    {
+        var defaultColumns = Math.Clamp(AppSettings.Instance.MainViewColumns.Value, 1, 6);
+        var value = ImageColumnCountInput.Value ?? defaultColumns;
+        return Math.Clamp((int)Math.Round(value, MidpointRounding.AwayFromZero), 1, 6);
     }
 
     public static async Task ShowErrorDialogAsync(Window owner, string title, string message)
@@ -53,42 +89,6 @@ public partial class ShareDialogContent : UserControl
         };
         errorDialog.CloseButtonClick += (_, _) => errorDialog.Hide();
         await errorDialog.ShowAsync(owner);
-    }
-
-    public static async Task<int?> ShowImageExportColumnDialogAsync(Window owner)
-    {
-        var defaultColumns = Math.Clamp(AppSettings.Instance.MainViewColumns.Value, 1, 6);
-        var columnInput = new NumericUpDown
-        {
-            Minimum = 1,
-            Maximum = 6,
-            Increment = 1,
-            Value = defaultColumns,
-            FormatString = "0",
-            ClipValueToMinMax = true,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
-        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
-        panel.Children.Add(new TextBlock { Text = "请选择导出图片的列数（1~6 列）：" });
-        panel.Children.Add(columnInput);
-
-        int? selectedColumns = null;
-        var dialog = new FAContentDialog
-        {
-            Title = "选择导出列数",
-            Content = panel,
-            PrimaryButtonText = "导出",
-            CloseButtonText = "取消"
-        };
-        dialog.PrimaryButtonClick += (_, _) =>
-        {
-            var value = columnInput.Value ?? defaultColumns;
-            selectedColumns = Math.Clamp((int)Math.Round(value, MidpointRounding.AwayFromZero), 1, 6);
-            dialog.Hide();
-        };
-        dialog.CloseButtonClick += (_, _) => dialog.Hide();
-        await dialog.ShowAsync(owner);
-        return selectedColumns;
     }
 
     public static async Task ShowExportResultDialogAsync(
@@ -202,16 +202,6 @@ public partial class ShareDialogContent : UserControl
         dialog.CloseButtonClick += (_, _) => { dialog.Hide(); };
         await dialog.ShowAsync(owner);
     }
-
-    private void ImageButton_OnClick(object? sender, RoutedEventArgs e) => SelectFormat(ExportFormat.Image);
-
-    private void PdfButton_OnClick(object? sender, RoutedEventArgs e) => SelectFormat(ExportFormat.Pdf);
-
-    private void QrCodeButton_OnClick(object? sender, RoutedEventArgs e) => SelectFormat(ExportFormat.QrCode);
-
-    private void SelectFormat(ExportFormat format)
-    {
-        SelectedFormat = format;
-        _dialog?.Hide();
-    }
 }
+
+public sealed record ShareDialogResult(ExportFormat Format, int ImageColumns);
