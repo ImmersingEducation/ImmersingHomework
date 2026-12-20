@@ -23,25 +23,33 @@ public class HomeworkImageService
     public static void SaveHomeworkImage(Homework homework, string outputPath)
     {
         var bytes = HomeworkToImageBytes(homework);
+        SaveImageBytes(outputPath, bytes);
+    }
 
-        var directory = IOPath.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        File.WriteAllBytes(outputPath, bytes);
-        _logger.Information("作业图片已保存到: {Path}", outputPath);
+    /// <summary>
+    /// 将任意界面控件按指定宽度离线渲染为 PNG 并保存。控件的高度由内容自然撑开，
+    /// 调用方传入的控件应自行保证不含滚动区域和交互逻辑。
+    /// </summary>
+    public static void SaveControlImage(Control control, double width, string outputPath)
+    {
+        var bytes = ControlToImageBytes(control, width);
+        SaveImageBytes(outputPath, bytes);
     }
 
     public static byte[] HomeworkToImageBytes(Homework homework)
     {
+        var control = HomeworkReceiptService.GetReceipt(homework);
+        return ControlToImageBytes(control, ImageWidth);
+    }
+
+    public static byte[] ControlToImageBytes(Control control, double width)
+    {
         try
         {
-            _logger.Information("开始生成作业图片，日期: {Date}", homework.Date);
+            _logger.Information("开始生成作业图片，控件类型: {ControlType}，宽度: {Width}",
+                control.GetType().Name, width);
 
-            var control = HomeworkReceiptService.GetReceipt(homework);
-            var width = (double)ImageWidth;
+            control.Width = width;
             var availableSize = new Size(width, double.PositiveInfinity);
 
             // 第一轮布局：实例化模板与 ContentPresenter
@@ -75,9 +83,12 @@ public class HomeworkImageService
                 control.UpdateLayout();
             }
 
+            var pixelWidth = Math.Max(1, (int)Math.Ceiling(width));
+            var pixelHeight = Math.Max(1, (int)Math.Ceiling(height));
+
             // 渲染可视化树并保存为 PNG
             using var bitmap = new RenderTargetBitmap(
-                new PixelSize(ImageWidth, (int)height),
+                new PixelSize(pixelWidth, pixelHeight),
                 new Vector(96, 96));
             bitmap.Render(control);
 
@@ -90,5 +101,17 @@ public class HomeworkImageService
             _logger.Error(ex, "生成作业图片失败");
             throw;
         }
+    }
+
+    private static void SaveImageBytes(string outputPath, byte[] bytes)
+    {
+        var directory = IOPath.GetDirectoryName(outputPath);
+        if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        File.WriteAllBytes(outputPath, bytes);
+        _logger.Information("作业图片已保存到: {Path}", outputPath);
     }
 }

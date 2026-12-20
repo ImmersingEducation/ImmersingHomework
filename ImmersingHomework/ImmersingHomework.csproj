@@ -79,6 +79,9 @@
       <Compile Update="Views\MainWindow.DesktopResident.axaml.cs">
         <DependentUpon>MainWindow.axaml</DependentUpon>
       </Compile>
+      <Compile Update="Controls\HomeworkExportView.axaml.cs">
+        <DependentUpon>HomeworkExportView.axaml</DependentUpon>
+      </Compile>
     </ItemGroup>
 
     <ItemGroup>

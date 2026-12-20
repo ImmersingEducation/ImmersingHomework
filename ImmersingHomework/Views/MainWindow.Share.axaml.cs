@@ -8,6 +8,8 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using FluentAvalonia.UI.Controls;
+using ImmersingHomework.Controls;
+using ImmersingHomework.Models;
 using ImmersingHomework.Services;
 using ImmersingHomework.Shared.Enums;
 using ImmersingHomework.Shared.Services;
@@ -50,8 +52,14 @@ public partial class MainWindow : Window
         {
             if (exportFormat == ExportFormat.Image)
             {
+                var columnCount = await ShowImageExportColumnDialogAsync();
+                if (columnCount is null) return;
+
                 var outputPath = $"Outputs/{Date:yyyy-MM-dd}_{DateTime.Now:HH-mm-ss}.png";
-                HomeworkImageService.SaveHomeworkImage(homework, outputPath);
+                var exportView = new HomeworkExportView();
+                exportView.SetHomework(homework, columnCount.Value);
+                var exportWidth = HomeworkExportView.GetImageWidth(columnCount.Value);
+                HomeworkImageService.SaveControlImage(exportView, exportWidth, outputPath);
                 ShowSuccess("图片已导出", Path.GetFullPath(outputPath));
                 await ShowExportResultDialog(outputPath, isImage: true);
             }
@@ -98,6 +106,42 @@ public partial class MainWindow : Window
             _logger.Error(ex, "导出作业失败，格式: {Format}", exportFormat);
             ShowError("导出失败", ex.Message, TimeSpan.Zero);
         }
+    }
+
+    private async Task<int?> ShowImageExportColumnDialogAsync()
+    {
+        var defaultColumns = Math.Clamp(AppSettings.Instance.MainViewColumns.Value, 1, 6);
+        var columnInput = new NumericUpDown
+        {
+            Minimum = 1,
+            Maximum = 6,
+            Increment = 1,
+            Value = defaultColumns,
+            FormatString = "0",
+            ClipValueToMinMax = true,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var panel = new StackPanel { Spacing = 8, Margin = new Avalonia.Thickness(0, 8, 0, 0) };
+        panel.Children.Add(new TextBlock { Text = "请选择导出图片的列数（1~6 列）：" });
+        panel.Children.Add(columnInput);
+
+        int? selectedColumns = null;
+        var dialog = new FAContentDialog
+        {
+            Title = "选择导出列数",
+            Content = panel,
+            PrimaryButtonText = "导出",
+            CloseButtonText = "取消"
+        };
+        dialog.PrimaryButtonClick += (_, _) =>
+        {
+            var value = columnInput.Value ?? defaultColumns;
+            selectedColumns = Math.Clamp((int)Math.Round(value, MidpointRounding.AwayFromZero), 1, 6);
+            dialog.Hide();
+        };
+        dialog.CloseButtonClick += (_, _) => dialog.Hide();
+        await dialog.ShowAsync(this);
+        return selectedColumns;
     }
 
     private async Task ShowExportResultDialog(string outputPath, bool isImage)
