@@ -82,6 +82,9 @@
       <Compile Update="Controls\HomeworkExportView.axaml.cs">
         <DependentUpon>HomeworkExportView.axaml</DependentUpon>
       </Compile>
+      <Compile Update="Controls\ShareDialogContent.axaml.cs">
+        <DependentUpon>ShareDialogContent.axaml</DependentUpon>
+      </Compile>
     </ItemGroup>
 
     <ItemGroup>

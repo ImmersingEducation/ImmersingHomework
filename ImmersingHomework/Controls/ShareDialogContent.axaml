@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="ImmersingHomework.Controls.ShareDialogContent">
+    <StackPanel Spacing="8" Margin="0,8,0,0">
+        <TextBlock Text="请选择要导出的文件格式："/>
+        <Button x:Name="ImageButton"
+                Content="导出为图片"
+                HorizontalAlignment="Stretch"
+                Click="ImageButton_OnClick"/>
+        <Button x:Name="PdfButton"
+                Content="导出为 PDF"
+                HorizontalAlignment="Stretch"
+                Click="PdfButton_OnClick"/>
+        <Button x:Name="QrCodeButton"
+                Content="通过二维码导出到其它设备"
+                HorizontalAlignment="Stretch"
+                Click="QrCodeButton_OnClick"/>
+    </StackPanel>
+</UserControl>
