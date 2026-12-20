@@ -12,6 +12,6 @@ public partial class LicensePage : UserControl
     {
         InitializeComponent();
         var licenseText = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", "GPL3.0.txt"));
-        LicenseTextBox.Text = licenseText;
+        LicenseTextBlock.Text = licenseText;
     }
 }

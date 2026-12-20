@@ -86,6 +86,9 @@
       <Compile Update="Controls\ShareDialogContent.axaml.cs">
         <DependentUpon>ShareDialogContent.axaml</DependentUpon>
       </Compile>
+      <Compile Update="Views\WelcomePages\MainViewSettingsPage.axaml.cs">
+        <DependentUpon>MainViewSettingsPage.axaml</DependentUpon>
+      </Compile>
     </ItemGroup>
 
     <ItemGroup>

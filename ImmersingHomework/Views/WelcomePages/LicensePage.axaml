@@ -2,11 +2,24 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:fa="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="ImmersingHomework.Views.WelcomePages.LicensePage">
-    <StackPanel Orientation="Vertical" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <TextBox x:Name="LicenseTextBox"  Height="600" IsReadOnly="True" TextWrapping="Wrap"
-                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <StackPanel Orientation="Vertical" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Expander x:Name="LicenseExpander" Width="640">
+            <Expander.Header>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <fa:FASymbolIcon Symbol="Document"/>
+                    <TextBlock Text="开放源代码许可（GPL-3.0）" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Expander.Header>
+            <ScrollViewer Height="360"
+                          Margin="0,8,0,0"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <TextBlock x:Name="LicenseTextBlock" TextWrapping="Wrap" />
+            </ScrollViewer>
+        </Expander>
         <TextBlock Text="点击“下一步”即代表您同意该许可。" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </StackPanel>
 </UserControl>

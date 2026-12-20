@@ -47,6 +47,7 @@
         <entry key="ImmersingHomework/Views/WelcomePages/BasicSettingsPage.axaml" value="ImmersingHomework/ImmersingHomework.csproj" />
         <entry key="ImmersingHomework/Views/WelcomePages/CompletionPage.axaml" value="ImmersingHomework/ImmersingHomework.csproj" />
         <entry key="ImmersingHomework/Views/WelcomePages/LicensePage.axaml" value="ImmersingHomework/ImmersingHomework.csproj" />
+        <entry key="ImmersingHomework/Views/WelcomePages/MainViewSettingsPage.axaml" value="ImmersingHomework/ImmersingHomework.csproj" />
         <entry key="ImmersingHomework/Views/WelcomePages/WelcomePage.axaml" value="ImmersingHomework/ImmersingHomework.csproj" />
         <entry key="ImmersingHomework/Views/WelcomeWindow.axaml" value="ImmersingHomework/ImmersingHomework.csproj" />
       </map>
