@@ -83,7 +83,7 @@ public static class AntiPopupProtection
     /// <summary>
     /// 窗口刚显示时先不要自愈，避免和 Avalonia 自己的 Show / 动画抢状态。
     /// </summary>
-    private const long SuppressHealMilliseconds = 300;
+    private const long SuppressHealMilliseconds = 250;
 
     /// <summary>
     /// 窗口标题字符集与 ClassIslandHide 保持一致：字母、数字和常见符号，长度 8~31。
