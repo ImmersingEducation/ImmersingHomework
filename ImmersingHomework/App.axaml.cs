@@ -122,7 +122,7 @@ public partial class App : Application
         if (AppSettings.Instance.EnableClassIslandIPCService.Value)
         {
             _logger.Information("ClassIsland 联动已启用，初始化 ClassIsland 服务");
-            classIslandService.Initialize();
+            _ = InitializeClassIslandAsync(classIslandService);
         }
         
         if (_desktopLifetime != null)
@@ -172,17 +172,10 @@ public partial class App : Application
                 SetupTrayIcon();
 
                 // 桌面驻留模式主界面本身就是常驻窗口，启动后直接显示；
-                // 全屏模式保持原有逻辑，仅在需要时按联动设置唤起。
+                // 全屏模式保持原有逻辑，仅在需要时按联动设置唤起（在 IPC 连接完成后异步判断）。
                 if (IsDesktopResident)
                 {
                     _logger.Information("桌面驻留模式，启动时显示主界面");
-                    ShowMainWindow();
-                }
-                else if (AppSettings.Instance.EnableClassIslandIPCService.Value &&
-                         classIslandService.IsCurrentTimeBeforeFirstClass() &&
-                         AppSettings.Instance.ShowHomeworkBeforeFirstClassNextDay.Value)
-                {
-                    _logger.Information("当前时间在第一节课前，显示主界面");
                     ShowMainWindow();
                 }
             }
@@ -201,6 +194,44 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// 初始化 ClassIsland 服务并在连接成功后判断是否需要因为“次日第一节课前显示作业”而唤起主界面。
+    /// 不能同步阻塞 UI 线程等待 IPC 连接，否则启动阶段会卡死或重复触发 UI 更新。
+    /// </summary>
+    private async Task InitializeClassIslandAsync(IClassIslandService classIslandService)
+    {
+        try
+        {
+            await classIslandService.InitializeAsync();
+
+            if (AppSettings.Instance.FirstLaunch || IsDesktopResident) return;
+            if (!AppSettings.Instance.EnableClassIslandIPCService.Value ||
+                !AppSettings.Instance.ShowHomeworkBeforeFirstClassNextDay.Value) return;
+
+            if (!classIslandService.IsConnected)
+            {
+                _logger.Warning("ClassIsland IPC 未连接，跳过第一节课前显示作业判断");
+                return;
+            }
+
+            if (!classIslandService.IsCurrentTimeBeforeFirstClass()) return;
+
+            _logger.Information("当前时间在第一节课前，准备显示主界面");
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (AppSettings.Instance.FirstLaunch || IsDesktopResident) return;
+                if (!AppSettings.Instance.EnableClassIslandIPCService.Value ||
+                    !AppSettings.Instance.ShowHomeworkBeforeFirstClassNextDay.Value) return;
+                _logger.Information("当前时间在第一节课前，显示主界面");
+                ShowMainWindow();
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "初始化 ClassIsland 服务时发生错误");
+        }
     }
 
     /// <summary>集中注册所有服务并构建容器，具体注册见 <see cref="ServiceCollectionExtensions"/>。</summary>

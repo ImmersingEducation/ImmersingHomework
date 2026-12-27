@@ -38,10 +38,27 @@ public partial class SubjectPicker : UserControl
         var classIslandService = _classIslandService
                                 ?? throw new InvalidOperationException("SubjectPicker 尚未注入 IClassIslandService。");
 
-        List<string> subjects = AppSettings.Instance.EnableClassIslandIPCService.Value &&
-                                AppSettings.Instance.ClassIslandTakeoverSubjects.Value
-            ? classIslandService.GetSubjects()
-            : AppSettings.Instance.Subjects.ToList();
+        var useClassIslandSubjects = AppSettings.Instance.EnableClassIslandIPCService.Value &&
+                                     AppSettings.Instance.ClassIslandTakeoverSubjects.Value;
+        List<string> subjects;
+        if (useClassIslandSubjects)
+        {
+            try
+            {
+                subjects = classIslandService.GetSubjects();
+                if (subjects.Count == 0)
+                    subjects = AppSettings.Instance.Subjects.ToList();
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning(ex, "获取 ClassIsland 科目失败，改用本地科目列表");
+                subjects = AppSettings.Instance.Subjects.ToList();
+            }
+        }
+        else
+        {
+            subjects = AppSettings.Instance.Subjects.ToList();
+        }
 
         SubjectPanel.Children.Clear();
         foreach (var subject in subjects)

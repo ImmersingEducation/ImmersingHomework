@@ -6,6 +6,7 @@ using System.Reactive.Linq;
 using System.Text.Json;
 using System.Threading;
 using ImmersingHomework.Enums;
+using ImmersingHomework.Helper;
 using ImmersingHomework.Shared.Models;
 using Serilog;
 
@@ -35,6 +36,15 @@ public class AppSettings
 {
     /// <summary>连续变更后延迟多久自动落盘，期间的再次变更会重新计时。</summary>
     private static readonly TimeSpan AutoSaveDelay = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>放学后显示主界面等待时间的合法范围（秒）。</summary>
+    public const int MinAfterSchoolWaitSeconds = 1;
+
+    /// <summary>放学后显示主界面等待时间的合法范围（秒）。</summary>
+    public const int MaxAfterSchoolWaitSeconds = 86400;
+
+    /// <summary>放学后显示主界面等待时间的默认值（秒）。</summary>
+    public const int DefaultAfterSchoolWaitSeconds = 120;
 
     private static readonly Lazy<AppSettings> LazyInstance =
         new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -232,7 +242,7 @@ public class AppSettings
         Replace(Subjects, loaded.Subjects);
         Replace(Tags, loaded.Tags);
         Replace(HomeworkTemplates, loaded.HomeworkTemplates);
-        Replace(RemindEnableSubjects, loaded.RemindEnableSubjects);
+        Replace(RemindEnableSubjects, SubjectNameHelper.NormalizeNames(loaded.RemindEnableSubjects));
 
         FirstLaunch = loaded.FirstLaunch;
         LaunchAtStartup.Value = loaded.LaunchAtStartup.Value;
@@ -272,7 +282,10 @@ public class AppSettings
         RemindHomeworkAssignmentAfterClass.Value = loaded.RemindHomeworkAssignmentAfterClass.Value;
         RemindWhenDoublePeriod.Value = loaded.RemindWhenDoublePeriod.Value;
         ShowHomeworkAfterSchool.Value = loaded.ShowHomeworkAfterSchool.Value;
-        AfterSchoolShowMainWindowWaitSecond.Value = loaded.AfterSchoolShowMainWindowWaitSecond.Value;
+        var afterSchoolWaitSeconds = loaded.AfterSchoolShowMainWindowWaitSecond.Value;
+        if (afterSchoolWaitSeconds < MinAfterSchoolWaitSeconds || afterSchoolWaitSeconds > MaxAfterSchoolWaitSeconds)
+            afterSchoolWaitSeconds = DefaultAfterSchoolWaitSeconds;
+        AfterSchoolShowMainWindowWaitSecond.Value = afterSchoolWaitSeconds;
         ShowHomeworkBeforeFirstClassNextDay.Value = loaded.ShowHomeworkBeforeFirstClassNextDay.Value;
         HitokotoDisplayMode.Value = loaded.HitokotoDisplayMode.Value;
         HitokotoSource.Value = loaded.HitokotoSource.Value;

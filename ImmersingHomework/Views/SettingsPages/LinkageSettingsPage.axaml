@@ -34,7 +34,8 @@
                 </fa:FASettingsExpander.Footer>
                 <fa:FASettingsExpanderItem Content="指定提醒科目" IsEnabled="{Binding #RemindHomeworkAssignmentSwitch.IsChecked}">
                     <fa:FASettingsExpanderItem.Resources>
-                        <!-- 科目较多，页脚始终放在内容下方并占满整行，WrapPanel 才能获得确定的可用宽度并自动换行 -->
+                        <!-- FluentAvalonia 3.1 未公开 Footer 位置属性，只能把自适应宽度阈值调大，
+                             让页脚始终放在内容下方并占满整行，WrapPanel 才能获得确定的可用宽度并自动换行。 -->
                         <x:Double x:Key="SettingsExpanderItemAdaptiveWidthTrigger">10000</x:Double>
                     </fa:FASettingsExpanderItem.Resources>
                     <fa:FASettingsExpanderItem.Footer>

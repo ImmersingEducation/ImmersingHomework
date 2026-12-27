@@ -99,6 +99,8 @@ public partial class HomeworkEditView : UserControl
             try
             {
                 subjects = _classIslandService.GetSubjects();
+                if (subjects.Count == 0)
+                    subjects = AppSettings.Instance.Subjects.ToList();
             }
             catch (Exception ex)
             {
@@ -112,14 +114,15 @@ public partial class HomeworkEditView : UserControl
         }
 
         var wheelSubjects = new List<string>();
-        var seenSubjects = new HashSet<string>(StringComparer.Ordinal);
+        var seenSubjects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         void AddSubject(string? subject)
         {
-            if (string.IsNullOrWhiteSpace(subject) || !seenSubjects.Add(subject))
+            var subjectName = subject?.Trim();
+            if (string.IsNullOrEmpty(subjectName) || !seenSubjects.Add(subjectName))
                 return;
 
-            wheelSubjects.Add(subject);
+            wheelSubjects.Add(subjectName);
         }
 
         // 设置中的顺序优先；当前选择和正在编辑的科目若已不在列表中，则补到末尾，
