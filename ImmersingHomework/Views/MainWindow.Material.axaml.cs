@@ -21,6 +21,8 @@ public partial class MainWindow : Window
 
     private Bitmap? _backgroundImageBitmap;
     private readonly BlurEffect _backgroundImageBlurEffect = new();
+    private readonly BlurEffect _topBarBackgroundImageBlurEffect = new();
+    private readonly BlurEffect _bottomBarBackgroundImageBlurEffect = new();
     private readonly BlurEffect _materialBackgroundImageBlurEffect = new();
 
     /// <summary>
@@ -34,8 +36,22 @@ public partial class MainWindow : Window
     /// 高级材质真正生效的条件：设置已开启，且原生材质后端已经附加成功。
     /// 后端不可用时保留正常窗口底色，避免主界面变成透明窗口。
     /// </summary>
-    private bool IsAdvancedMaterialActive =>
-        AppSettings.Instance.EnableMainViewAdvancedMaterial.Value && TopBarMaterial.IsNativeMaterialActive;
+    private bool IsAdvancedMaterialActive
+    {
+        get
+        {
+            if (!AppSettings.Instance.EnableMainViewAdvancedMaterial.Value)
+                return false;
+
+            foreach (var surface in AdvancedMaterialSurface.GetLoadedSurfaces())
+            {
+                if (surface.IsNativeMaterialActive)
+                    return true;
+            }
+
+            return false;
+        }
+    }
 
     private void OnAdvancedMaterialSettingChanged(bool _)
     {
@@ -250,12 +266,22 @@ public partial class MainWindow : Window
         if (radius <= 0)
         {
             MainViewBackgroundImage.Effect = null;
+            TopBarBackgroundImage.Effect = null;
+            BottomBarBackgroundImage.Effect = null;
         }
         else
         {
             _backgroundImageBlurEffect.Radius = radius;
             if (!ReferenceEquals(MainViewBackgroundImage.Effect, _backgroundImageBlurEffect))
                 MainViewBackgroundImage.Effect = _backgroundImageBlurEffect;
+
+            _topBarBackgroundImageBlurEffect.Radius = radius;
+            if (!ReferenceEquals(TopBarBackgroundImage.Effect, _topBarBackgroundImageBlurEffect))
+                TopBarBackgroundImage.Effect = _topBarBackgroundImageBlurEffect;
+
+            _bottomBarBackgroundImageBlurEffect.Radius = radius;
+            if (!ReferenceEquals(BottomBarBackgroundImage.Effect, _bottomBarBackgroundImageBlurEffect))
+                BottomBarBackgroundImage.Effect = _bottomBarBackgroundImageBlurEffect;
         }
 
         // 材质区域即使背景图片本身没有模糊，也保留磨砂质感。

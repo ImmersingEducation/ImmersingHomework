@@ -42,18 +42,40 @@
                                        IsHitTestVisible="False"/>
                         </Panel>
                 </Panel>
-                <controls:AdvancedMaterialSurface x:Name="TopBarMaterial"
-                                                 HorizontalAlignment="Stretch"
-                                                 Height="96"
-                                                 CornerRadius="0"
-                                                 FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                        <Grid ColumnDefinitions="*,*" Margin="16 8" HorizontalAlignment="Stretch">
-                                <TextBlock Grid.Column="0" x:Name="DateTextBlock" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="32" FontWeight="Bold"/>
-                                <TextBlock Grid.Column="1" x:Name="PanelTitleTextBlock" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="32" FontWeight="Bold"/>
+                <!-- 顶栏悬浮在内容之上：背景复用窗口对应位置的背景，自上而下由不透明渐隐到透明，
+                     内容滚动经过顶栏时被渐隐遮住。 -->
+                <Grid Grid.Row="0"
+                      Height="64"
+                      ZIndex="10"
+                      IsHitTestVisible="False"
+                      ClipToBounds="True">
+                        <!-- ClipToBounds 必须设在被遮罩的 Panel 本身上：背景图比顶栏高，
+                             否则 Linux 下遮罩渐变会按整张背景图的高度而不是顶栏高度计算。 -->
+                        <Panel IsHitTestVisible="False" ClipToBounds="True">
+                                <Panel.OpacityMask>
+                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                                <GradientStop Color="White" Offset="0"/>
+                                                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                        </LinearGradientBrush>
+                                </Panel.OpacityMask>
+                                <Border Background="{DynamicResource ApplicationPageBackgroundThemeBrush}"/>
+                                <!-- 与窗口背景图同尺寸、同位置，保证裁剪与缩放完全一致 -->
+                                <Image x:Name="TopBarBackgroundImage"
+                                       Stretch="UniformToFill"
+                                       HorizontalAlignment="Left" VerticalAlignment="Top"
+                                       Width="{Binding Bounds.Width, ElementName=MainViewBackgroundLayer}"
+                                       Height="{Binding Bounds.Height, ElementName=MainViewBackgroundLayer}"
+                                       Source="{Binding Source, ElementName=MainViewBackgroundImage}"
+                                       Opacity="{Binding Opacity, ElementName=MainViewBackgroundImage}"
+                                       IsHitTestVisible="False"/>
+                        </Panel>
+                        <Grid ColumnDefinitions="*,*" Margin="24 4" HorizontalAlignment="Stretch">
+                                <TextBlock Grid.Column="0" x:Name="DateTextBlock" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="24" FontWeight="Bold"/>
+                                <TextBlock Grid.Column="1" x:Name="PanelTitleTextBlock" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="24" FontWeight="Bold"/>
                         </Grid>
-                </controls:AdvancedMaterialSurface>
-                <!-- 底部不留外边距，作业面板一直延伸到窗口下边缘 -->
-                <Grid Grid.Row="1" Margin="16,16,16,0">
+                </Grid>
+                <!-- 内容跨越顶栏行和内容行，滚动时可从顶栏下方经过；初始顶部留白由作业内容自身提供 -->
+                <Grid Grid.Row="0" Grid.RowSpan="2" Margin="16,0,16,0">
                 <Grid>
                         <!-- 作业内容宿主：主面板与时光机预览面板叠放在一起，
                              切换快照时两个面板一前一后横向滑动，宿主负责裁剪。 -->
@@ -85,6 +107,34 @@
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                 </StackPanel>
                                         </Border>
+                                </Panel>
+                        </Grid>
+                        <!-- 底栏背景复用窗口对应位置的背景，自下而上由不透明渐隐到透明，
+                             内容滚动经过底部按钮区域时被渐隐遮住。 -->
+                        <Grid Height="112"
+                              Margin="-16,0,-16,0"
+                              HorizontalAlignment="Stretch"
+                              VerticalAlignment="Bottom"
+                              IsHitTestVisible="False"
+                              ClipToBounds="True">
+                                <!-- ClipToBounds 同样需设在被遮罩的 Panel 上，避免 Linux 下遮罩范围被背景图高度撑大 -->
+                                <Panel IsHitTestVisible="False" ClipToBounds="True">
+                                        <Panel.OpacityMask>
+                                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                                        <GradientStop Color="#00FFFFFF" Offset="0"/>
+                                                        <GradientStop Color="White" Offset="1"/>
+                                                </LinearGradientBrush>
+                                        </Panel.OpacityMask>
+                                        <Border Background="{DynamicResource ApplicationPageBackgroundThemeBrush}"/>
+                                        <!-- 与窗口背景图同尺寸、同位置：底部对齐窗口底边、左侧对齐窗口左边 -->
+                                        <Image x:Name="BottomBarBackgroundImage"
+                                               Stretch="UniformToFill"
+                                               HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                               Width="{Binding Bounds.Width, ElementName=MainViewBackgroundLayer}"
+                                               Height="{Binding Bounds.Height, ElementName=MainViewBackgroundLayer}"
+                                               Source="{Binding Source, ElementName=MainViewBackgroundImage}"
+                                               Opacity="{Binding Opacity, ElementName=MainViewBackgroundImage}"
+                                               IsHitTestVisible="False"/>
                                 </Panel>
                         </Grid>
                         <!-- 按钮栏悬浮于作业面板之上，不占用布局行；保留 16 的底部外边距，位置与原来保持一致。

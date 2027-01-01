@@ -9,9 +9,12 @@
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto"
                       AllowAutoHide="True">
-            <Grid x:Name="HomeworkGrid" RowSpacing="32" ColumnSpacing="32"/>
+            <!-- 顶部留出主窗口顶栏（64）和间距（16）的高度，初始内容位于顶栏下方，
+                 滚动时内容可从半透明顶栏下经过。 -->
+            <Grid x:Name="HomeworkGrid" Margin="0,80,0,0" RowSpacing="32" ColumnSpacing="32"/>
         </ScrollViewer>
         <TextBlock x:Name="NoHomeworkText" Text="今天没有作业，休息一下吧！" 
+                   Margin="0,80,0,0"
                    FontSize="24" 
                    HorizontalAlignment="Center" 
                    VerticalAlignment="Center"
