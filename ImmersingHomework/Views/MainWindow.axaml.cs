@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private Timer _hitokotoTimer;
 
     private bool _isAutoScrollEnabled;
+    private bool _isSyncingCalendarDate;
     private string? _lastHitokotoText;
 
     private event Action<DateOnly> DateChanged;
@@ -103,6 +104,7 @@ public partial class MainWindow : Window
         
         DateChanged += UpdateDateText;
         DateChanged += UpdateGoBackTodayButtonVisibility;
+        DateChanged += SyncCalendarDate;
         DateChanged += (date) => HomeworkPanel.Date = date;
         // 日期切换后旧快照列表已不再适用，直接收起时光机。
         // 日期变化时不播放退出动画，并让旧日期的动画结果失效。
@@ -198,9 +200,33 @@ public partial class MainWindow : Window
 
     private void Calendar_OnSelectedDatesChanged(object? sender, SelectionChangedEventArgs e)
     {
+        if (_isSyncingCalendarDate)
+            return;
+
         Date = Calendar.SelectedDate.HasValue
             ? DateOnly.FromDateTime(Calendar.SelectedDate.Value)
             : Date;
+    }
+
+    /// <summary>
+    /// 让日历选择器的选中日期与显示月份跟随当前日期，避免外部修改 Date 后选择器停留在旧日期。
+    /// </summary>
+    private void SyncCalendarDate(DateOnly date)
+    {
+        if (_isSyncingCalendarDate)
+            return;
+
+        _isSyncingCalendarDate = true;
+        try
+        {
+            var dateTime = date.ToDateTime(TimeOnly.MinValue);
+            Calendar.SelectedDate = dateTime;
+            Calendar.DisplayDate = dateTime;
+        }
+        finally
+        {
+            _isSyncingCalendarDate = false;
+        }
     }
 
     private void MainWindow_OnKeyDown(object? sender, KeyEventArgs e)
