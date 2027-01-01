@@ -87,38 +87,55 @@
                                         </Border>
                                 </Panel>
                         </Grid>
-                        <!-- 按钮栏悬浮于作业面板之上，不占用布局行；保留 16 的底部外边距，位置与原来保持一致 -->
+                        <!-- 按钮栏悬浮于作业面板之上，不占用布局行；保留 16 的底部外边距，位置与原来保持一致。
+                             所有独立按钮使用统一的 60 高材质底座与 48 圆形按钮，多按钮操作合并为一条胶囊底座。 -->
                         <Grid x:Name="ButtonBar" VerticalAlignment="Bottom" Margin="0,0,0,16" RowDefinitions="*" ColumnDefinitions="*,Auto,*">
+                                <Grid.Styles>
+                                        <Style Selector="controls|AdvancedMaterialSurface.buttonDock">
+                                                <Setter Property="Height" Value="60"/>
+                                                <Setter Property="CornerRadius" Value="30"/>
+                                                <Setter Property="FallbackBrush" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}"/>
+                                        </Style>
+                                        <Style Selector="Button.dockButton">
+                                                <Setter Property="Width" Value="48"/>
+                                                <Setter Property="Height" Value="48"/>
+                                                <Setter Property="Padding" Value="0"/>
+                                                <Setter Property="CornerRadius" Value="24"/>
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Setter Property="BorderBrush" Value="Transparent"/>
+                                                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                        </Style>
+                                </Grid.Styles>
                                 <StackPanel Grid.Column="0"
                                             Orientation="Horizontal"
-                                            Spacing="16"
+                                            Spacing="12"
                                             HorizontalAlignment="Left">
-                                        <controls:AdvancedMaterialSurface Width="60" Height="60"
-                                                                          CornerRadius="30"
-                                                                          FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                                                <!-- “最小化”即隐藏主界面；全屏模式下同时保留浮窗，
-                                                     因此不再单独提供关闭按钮。 -->
-                                                <Button x:Name="MinimizeButton" Width="60" Height="60" CornerRadius="30" Background="Transparent" BorderBrush="Transparent" ToolTip.Tip="最小化" Click="MinimizeButton_OnClick">
-                                                        <fa:FASymbolIcon Symbol="FullScreenMinimize" FontSize="24"/>
-                                                </Button>
+                                        <controls:AdvancedMaterialSurface Classes="buttonDock" Width="60">
+                                                <Grid Width="60" Height="60">
+                                                        <!-- “最小化”即隐藏主界面；全屏模式下同时保留浮窗，
+                                                             因此不再单独提供关闭按钮。 -->
+                                                        <Button x:Name="MinimizeButton" Classes="dockButton" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="最小化" Click="MinimizeButton_OnClick">
+                                                                <fa:FASymbolIcon Symbol="FullScreenMinimize" FontSize="24"/>
+                                                        </Button>
+                                                </Grid>
                                         </controls:AdvancedMaterialSurface>
                                         <!-- 仅桌面驻留模式显示：进入窗口位置/大小调整遮罩。 -->
                                         <controls:AdvancedMaterialSurface x:Name="AdjustWindowSurface"
-                                                                          Width="60" Height="60"
-                                                                          CornerRadius="30"
-                                                                          IsVisible="False"
-                                                                          FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                                                <Button x:Name="AdjustWindowButton" Width="60" Height="60" CornerRadius="30" Background="Transparent" BorderBrush="Transparent" ToolTip.Tip="调整窗口" Click="AdjustWindowButton_OnClick">
-                                                        <fa:FASymbolIcon Symbol="FullScreen" FontSize="24"/>
-                                                </Button>
+                                                                          Classes="buttonDock"
+                                                                          Width="60"
+                                                                          IsVisible="False">
+                                                <Grid Width="60" Height="60">
+                                                        <Button x:Name="AdjustWindowButton" Classes="dockButton" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="调整窗口" Click="AdjustWindowButton_OnClick">
+                                                                <fa:FASymbolIcon Symbol="FullScreen" FontSize="24"/>
+                                                        </Button>
+                                                </Grid>
                                         </controls:AdvancedMaterialSurface>
                                 </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
                                         <Grid Width="60" Height="60">
-                                                <controls:AdvancedMaterialSurface Width="60" Height="60"
-                                                                                  CornerRadius="30"
-                                                                                  FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                                                        <Panel>
+                                                <controls:AdvancedMaterialSurface Classes="buttonDock" Width="60">
+                                                        <Panel Width="60" Height="60">
                                                                 <!-- 冻结提示层：按钮本身必须保持透明背景，
                                                                      否则背景画刷会盖住高级材质，使 CMA 失效。 -->
                                                                 <Border x:Name="FreezeButtonHighlight"
@@ -126,7 +143,7 @@
                                                                         CornerRadius="30"
                                                                         IsVisible="False"
                                                                         IsHitTestVisible="False"/>
-                                                                <Button x:Name="FreezeButton" Width="60" Height="60" CornerRadius="30" Background="Transparent" BorderBrush="Transparent" Click="FreezeButton_OnClick">
+                                                                <Button x:Name="FreezeButton" Classes="dockButton" HorizontalAlignment="Center" VerticalAlignment="Center" Click="FreezeButton_OnClick">
                                                                         <fa:FASymbolIcon Symbol="WeatherSnowflake" FontSize="24"/>
                                                                 </Button>
                                                         </Panel>
@@ -140,46 +157,46 @@
                                                                    IsIndeterminate="False" IsActive="False"
                                                                    IsHitTestVisible="False"/>
                                         </Grid>
-                                        <controls:AdvancedMaterialSurface Width="60" Height="60"
-                                                                          CornerRadius="30"
-                                                                          FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                                                <Button x:Name="AutoScrollButton" Width="60" Height="60" CornerRadius="30" Background="Transparent" BorderBrush="Transparent" ToolTip.Tip="自动滚动" Click="AutoScrollButton_OnClick">
-                                                        <fa:FASymbolIcon x:Name="AutoScrollIcon" Symbol="ChevronDown" FontSize="24"></fa:FASymbolIcon>
-                                                </Button>
-                                        </controls:AdvancedMaterialSurface>
-                                        <controls:AdvancedMaterialSurface CornerRadius="30"
-                                                                          FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                                                <StackPanel Orientation="Horizontal" Spacing="16">
-                                                        <Button x:Name="AddHomeworkButton" Width="60" Height="60" CornerRadius="30" Background="Transparent" BorderBrush="Transparent" Click="AddHomeworkButton_OnClick">
+                                        <!-- 自动滚动与作业操作合并为一条胶囊底座，中间用细分隔线区分 -->
+                                        <controls:AdvancedMaterialSurface Classes="buttonDock">
+                                                <StackPanel Margin="6" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <Button x:Name="AutoScrollButton" Classes="dockButton" ToolTip.Tip="自动滚动" Click="AutoScrollButton_OnClick">
+                                                                <fa:FASymbolIcon x:Name="AutoScrollIcon" Symbol="ChevronDown" FontSize="24"></fa:FASymbolIcon>
+                                                        </Button>
+                                                        <Border Width="1" Height="24" Margin="4,0"
+                                                                VerticalAlignment="Center"
+                                                                Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+                                                        <Button x:Name="AddHomeworkButton" Classes="dockButton" ToolTip.Tip="添加作业" Click="AddHomeworkButton_OnClick">
                                                                 <fa:FASymbolIcon Symbol="Add" FontSize="24"/>
                                                         </Button>
-                                                        <Button x:Name="RestoreButton" Width="60" Height="60" CornerRadius="30" Background="Transparent" BorderBrush="Transparent" Click="RestoreButton_OnClick">
+                                                        <Button x:Name="RestoreButton" Classes="dockButton" ToolTip.Tip="时光机" Click="RestoreButton_OnClick">
                                                                 <fa:FASymbolIcon Symbol="Restore" FontSize="24"/>
                                                         </Button>
-                                                        <Button Width="60" Height="60" CornerRadius="30" Background="Transparent" BorderBrush="Transparent" Click="ShareButton_OnClick">
+                                                        <Button Classes="dockButton" ToolTip.Tip="分享" Click="ShareButton_OnClick">
                                                                 <fa:FASymbolIcon Symbol="Share" FontSize="24"/>
                                                         </Button>
                                                 </StackPanel>
                                         </controls:AdvancedMaterialSurface>
                                 </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16"
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12"
                                             HorizontalAlignment="Right">
                                         <!-- 隐藏整个材质表面：只隐藏内部 Button 时，外层材质仍会绘制并打洞 -->
                                         <controls:AdvancedMaterialSurface x:Name="GoBackTodaySurface"
-                                                                          Width="60" Height="60"
-                                                                          CornerRadius="30"
-                                                                          IsVisible="False"
-                                                                          FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                                                <Button x:Name="GoBackTodayButton" Width="60" Height="60" CornerRadius="30" Background="Transparent" BorderBrush="Transparent" ToolTip.Tip="回到今天" Click="GoBackTodayButton_OnClick">
-                                                        <fa:FASymbolIcon Symbol="CalendarToday" FontSize="24"></fa:FASymbolIcon>
-                                                </Button>
+                                                                          Classes="buttonDock"
+                                                                          Width="60"
+                                                                          IsVisible="False">
+                                                <Grid Width="60" Height="60">
+                                                        <Button x:Name="GoBackTodayButton" Classes="dockButton" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="回到今天" Click="GoBackTodayButton_OnClick">
+                                                                <fa:FASymbolIcon Symbol="CalendarToday" FontSize="24"></fa:FASymbolIcon>
+                                                        </Button>
+                                                </Grid>
                                         </controls:AdvancedMaterialSurface>
-                                        <controls:AdvancedMaterialSurface Height="60"
-                                                                          CornerRadius="30"
-                                                                          FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                                                <Button x:Name="DateButton" Width="90" Height="60" CornerRadius="30" Background="Transparent" BorderBrush="Transparent" Click="DateButton_OnClick">
-                                                        <TextBlock x:Name="DateText"></TextBlock>
-                                                </Button>
+                                        <controls:AdvancedMaterialSurface Classes="buttonDock" Width="60">
+                                                <Grid Width="60" Height="60">
+                                                        <Button x:Name="DateButton" Classes="dockButton" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="选择日期" Click="DateButton_OnClick">
+                                                                <fa:FASymbolIcon Symbol="Calendar" FontSize="24"/>
+                                                        </Button>
+                                                </Grid>
                                         </controls:AdvancedMaterialSurface>
                                 </StackPanel>
                                 <Popup x:Name="CalendarPopup"

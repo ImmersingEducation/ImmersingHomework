@@ -178,7 +178,6 @@ public partial class MainWindow : Window
     
     public void UpdateDateText(DateOnly date)
     {
-        DateText.Text = $"{ Date.Month }月{ Date.Day }日";
         // 顶部大标题在查看今天时追加“今天”，查看其它日期时保持原样。
         DateTextBlock.Text = $"{Date.Month}月{Date.Day}日"
             + (date == DateOnly.FromDateTime(DateTime.Now) ? " 今天" : string.Empty);
