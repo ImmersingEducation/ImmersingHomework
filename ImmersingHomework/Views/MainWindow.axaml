@@ -9,6 +9,12 @@
         Title="方圆作业板" Background="Transparent"
         TransparencyLevelHint="Transparent"
         Icon="avares://ImmersingHomework/Assets/icon.png">
+    <Window.Resources>
+        <!-- 主界面底色和作业卡片底色由代码按当前主题色动态生成并写入此字典：
+             覆盖窗口级资源后，无背景图片时的主界面底色、顶栏/底栏渐隐层、
+             作业卡片以及窗口内其他卡片都会一起跟随主题色与明暗模式变化。 -->
+        <ResourceDictionary/>
+    </Window.Resources>
     <!-- 全屏模式下圆角为 0；桌面驻留模式由代码设置 16，圆角外的窗口区域保持透明。 -->
     <Border x:Name="WindowFrame"
             Background="Transparent"

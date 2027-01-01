@@ -1,12 +1,16 @@
 using System;
 using System.Timers;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 using ImmersingHomework.Abstractions;
 using ImmersingHomework.Controls;
+using ImmersingHomework.Helper;
 using ImmersingHomework.Models;
 using Serilog;
 using Timer = System.Timers.Timer;
@@ -53,6 +57,8 @@ public partial class MainWindow : Window
     {
         _logger.Information("MainWindow 初始化开始");
         InitializeComponent();
+
+        InitializeMainViewThemeColors();
 
         UpdateTitleText(AppSettings.Instance.MainViewTitleText.Value);
         AppSettings.Instance.MainViewTitleText.ValueChanged += UpdateTitleText;
@@ -146,6 +152,8 @@ public partial class MainWindow : Window
 
         Closed += (_, _) =>
         {
+            ActualThemeVariantChanged -= OnActualThemeVariantChanged;
+            AppSettings.Instance.ThemeAccentColor.ValueChanged -= OnThemeAccentColorChanged;
             AppSettings.Instance.MainViewTitleText.ValueChanged -= UpdateTitleText;
             AppSettings.Instance.EnableMainViewAdvancedMaterial.ValueChanged -= OnAdvancedMaterialSettingChanged;
             AppSettings.Instance.HasMainViewBackgroundImage.ValueChanged -= OnBackgroundImageSettingChanged;
@@ -170,6 +178,61 @@ public partial class MainWindow : Window
         HomeworkPanel.Refresh();
         _logger.Information("MainWindow 初始化完成");
     }
+
+    /// <summary>
+    /// 主界面底色与卡片底色跟随当前主题色生成，并在主题色、明暗模式变化时刷新。
+    /// </summary>
+    private void InitializeMainViewThemeColors()
+    {
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        AppSettings.Instance.ThemeAccentColor.ValueChanged += OnThemeAccentColorChanged;
+        UpdateMainViewThemeColors();
+    }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e) =>
+        UpdateMainViewThemeColors();
+
+    private void OnThemeAccentColorChanged(string? _)
+    {
+        // App 收到同一事件后也会投递主题色应用；这里同样投递到 UI 线程队列，
+        // 保证在 FluentAvaloniaTheme 更新强调色之后才读取新主题色生成底色。
+        Dispatcher.UIThread.Post(UpdateMainViewThemeColors);
+    }
+
+    private void UpdateMainViewThemeColors()
+    {
+        var accent = ThemeAccentHelper.GetCurrentAccentColor() ?? Color.FromRgb(0x00, 0x78, 0xD4);
+
+        Color pageColor;
+        Color cardColor;
+        if (ActualThemeVariant == ThemeVariant.Dark)
+        {
+            // 深色主题用带主题色的深灰蓝底替代近黑，卡片略亮于主背景。
+            pageColor = MixColor(Color.FromRgb(0x1A, 0x1E, 0x26), accent, 0.16);
+            cardColor = WithAlpha(MixColor(Color.FromRgb(0x2C, 0x32, 0x3E), accent, 0.16), 0xCC);
+        }
+        else
+        {
+            // 浅色主题在白色中混入少量主题色，得到柔和的淡色底替代纯白。
+            pageColor = MixColor(Colors.White, accent, 0.10);
+            cardColor = WithAlpha(MixColor(Colors.White, accent, 0.04), 0xCC);
+        }
+
+        Resources["ApplicationPageBackgroundThemeBrush"] = new SolidColorBrush(pageColor);
+        Resources["CardBackgroundFillColorDefaultBrush"] = new SolidColorBrush(cardColor);
+    }
+
+    private static Color MixColor(Color from, Color to, double amount)
+    {
+        var t = Math.Clamp(amount, 0, 1);
+        return Color.FromRgb(
+            (byte)Math.Round(from.R + (to.R - from.R) * t),
+            (byte)Math.Round(from.G + (to.G - from.G) * t),
+            (byte)Math.Round(from.B + (to.B - from.B) * t));
+    }
+
+    private static Color WithAlpha(Color color, byte alpha) =>
+        Color.FromArgb(alpha, color.R, color.G, color.B);
 
     public void UpdateTitleText(string? text)
     {

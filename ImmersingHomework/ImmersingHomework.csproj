@@ -89,6 +89,9 @@
       <Compile Update="Views\WelcomePages\MainViewSettingsPage.axaml.cs">
         <DependentUpon>MainViewSettingsPage.axaml</DependentUpon>
       </Compile>
+      <Compile Update="Views\WelcomePages\QuickPhraseSettingsPage.axaml.cs">
+        <DependentUpon>QuickPhraseSettingsPage.axaml</DependentUpon>
+      </Compile>
     </ItemGroup>
 
     <ItemGroup>
