@@ -7,7 +7,6 @@ using FluentAvalonia.UI.Windowing;
 using ImmersingHomework.Models;
 using ImmersingHomework.Shared.Models;
 using ImmersingHomework.Views.WelcomePages;
-using HomeworkTemplateSettingsPage = ImmersingHomework.Views.SettingsPages.HomeworkTemplateSettingsPage;
 using SubjectSettingsPage = ImmersingHomework.Views.SettingsPages.SubjectSettingsPage;
 using TagSettingsPage = ImmersingHomework.Views.SettingsPages.TagSettingsPage;
 using Serilog;
@@ -22,7 +21,7 @@ public partial class WelcomeWindow : FAAppWindow
     private TextBlock? _nextButtonText;
     
     public List<string> Steps { get; set; } = [
-        "欢迎", "开放源代码许可", "基础设置", "主界面设置", "科目设置", "标签设置", "作业模板设置", "完成"
+        "欢迎", "开放源代码许可", "基础设置", "主界面设置", "科目设置", "标签设置", "快捷短语", "完成"
     ];
 
     public int CurrentStepIndex
@@ -66,7 +65,7 @@ public partial class WelcomeWindow : FAAppWindow
             3 => typeof(MainViewSettingsPage),
             4 => typeof(SubjectSettingsPage),
             5 => typeof(TagSettingsPage),
-            6 => typeof(HomeworkTemplateSettingsPage),
+            6 => typeof(QuickPhraseSettingsPage),
             7 => typeof(CompletionPage),
             _ => null
         };

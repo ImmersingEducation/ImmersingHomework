@@ -66,7 +66,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1" VerticalAlignment="Center">
                         <TextBlock Classes="card-title" Text="作业内容"/>
-                        <TextBlock Classes="card-hint" Text="输入作业要求，或选择模板快速生成内容"/>
+                        <TextBlock Classes="card-hint" Text="输入作业要求，或点击快捷短语与数字键盘辅助输入"/>
                     </StackPanel>
                     <TextBlock x:Name="ContentCountText"
                                Grid.Column="2"
@@ -137,7 +137,7 @@
                         <TextBlock Text="关闭抽屉时自动保存"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                        <TextBlock Text="需填写科目和内容，使用模板时需填满参数"
+                        <TextBlock Text="需填写科目和内容"
                                    FontSize="11"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                     </StackPanel>

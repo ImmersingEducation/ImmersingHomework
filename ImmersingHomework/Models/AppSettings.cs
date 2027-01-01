@@ -76,6 +76,12 @@ public class AppSettings
     public ObservableCollection<TagModel> Tags { get; set; } = [];
 
     public ObservableCollection<string> HomeworkTemplates { get; set; } = [];
+
+    /// <summary>作业内容输入框中展示的快捷短语，点击后会插入到当前光标位置。</summary>
+    public List<string> HomeworkQuickPhrase { get; set; } = ["P", "T", "订正", "背诵", "默写", "背默", "抄写"];
+
+    /// <summary>快捷短语发生变化时触发，用于通知已经打开的输入控件刷新列表。</summary>
+    public event EventHandler? HomeworkQuickPhraseChanged;
     
     public bool FirstLaunch { get; set; } = true;
     
@@ -242,6 +248,7 @@ public class AppSettings
         Replace(Subjects, loaded.Subjects);
         Replace(Tags, loaded.Tags);
         Replace(HomeworkTemplates, loaded.HomeworkTemplates);
+        HomeworkQuickPhrase = loaded.HomeworkQuickPhrase is null ? [] : [.. loaded.HomeworkQuickPhrase];
         Replace(RemindEnableSubjects, SubjectNameHelper.NormalizeNames(loaded.RemindEnableSubjects));
 
         FirstLaunch = loaded.FirstLaunch;
@@ -294,6 +301,13 @@ public class AppSettings
         UpdateCheckBehavior.Value = loaded.UpdateCheckBehavior.Value;
         FloatingWindowLeftOrRight.Value = loaded.FloatingWindowLeftOrRight.Value;
         FloatingButtonPositionY.Value = loaded.FloatingButtonPositionY.Value;
+    }
+
+    /// <summary>快捷短语列表被修改后调用：刷新已打开的输入控件并计划自动保存。</summary>
+    public void NotifyHomeworkQuickPhraseChanged()
+    {
+        ScheduleAutoSave();
+        HomeworkQuickPhraseChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> source)

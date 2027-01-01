@@ -4,15 +4,66 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="ImmersingHomework.Controls.HomeworkContentInput">
-    <StackPanel Orientation="Vertical" Spacing="8">
-        <WrapPanel x:Name="TemplateRadioPanel" ItemSpacing="8" LineSpacing="8"/>
-        <TextBox x:Name="FreeTextBox" AcceptsReturn="True" TextWrapping="Wrap" Height="200"
+    <UserControl.Styles>
+        <Style Selector="Button.quick-phrase-button">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style Selector="Button.keypad-button">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="170,*,150" ColumnSpacing="8" Height="200">
+        <Grid Grid.Column="0">
+            <ScrollViewer x:Name="QuickPhraseScrollViewer"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="QuickPhrasePanel" Spacing="4"/>
+            </ScrollViewer>
+            <TextBlock x:Name="QuickPhraseEmptyText"
+                       Text="暂无快捷短语"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       IsVisible="False"/>
+        </Grid>
+
+        <TextBox Grid.Column="1"
+                 x:Name="FreeTextBox"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
                  PlaceholderText="例如：完成练习册第 32-34 页"
-                 VerticalContentAlignment="Top"
-                 IsVisible="True" />
-        <StackPanel x:Name="TemplatePanel" Spacing="4" IsVisible="False">
-            <WrapPanel x:Name="TemplateInlinePanel" ItemSpacing="4" LineSpacing="8"
-                       HorizontalAlignment="Center" ItemsAlignment="Center" />
-        </StackPanel>
-    </StackPanel>
+                 VerticalContentAlignment="Top"/>
+
+        <Grid Grid.Column="2"
+              ColumnDefinitions="*,*,*"
+              RowDefinitions="*,*,*,*,*">
+            <Button Grid.Row="0" Grid.Column="0" Classes="keypad-button" Content="7" Tag="7" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="0" Grid.Column="1" Classes="keypad-button" Content="8" Tag="8" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="0" Grid.Column="2" Classes="keypad-button" Content="9" Tag="9" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="1" Grid.Column="0" Classes="keypad-button" Content="4" Tag="4" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="1" Grid.Column="1" Classes="keypad-button" Content="5" Tag="5" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="1" Grid.Column="2" Classes="keypad-button" Content="6" Tag="6" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="2" Grid.Column="0" Classes="keypad-button" Content="1" Tag="1" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="2" Grid.Column="1" Classes="keypad-button" Content="2" Tag="2" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="2" Grid.Column="2" Classes="keypad-button" Content="3" Tag="3" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="3" Grid.Column="0" Classes="keypad-button" Content="." Tag="." Click="NumericKey_OnClick"/>
+            <Button Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Classes="keypad-button" Content="0" Tag="0" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="4" Grid.Column="0" Classes="keypad-button" Content="+" Tag="+" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="4" Grid.Column="1" Classes="keypad-button" Content="-" Tag="-" Click="NumericKey_OnClick"/>
+            <Button Grid.Row="4" Grid.Column="2" Classes="keypad-button" Content="⌫" Tag="backspace" Click="NumericKey_OnClick"/>
+        </Grid>
+    </Grid>
 </UserControl>

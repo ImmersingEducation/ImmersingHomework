@@ -89,8 +89,8 @@ public partial class SettingsWindow : FAAppWindow
             case "Tag":
                 ContentFrame.Navigate(typeof(TagSettingsPage));
                 break;
-            case "HomeworkTemplate":
-                ContentFrame.Navigate(typeof(HomeworkTemplateSettingsPage));
+            case "QuickPhrase":
+                ContentFrame.Navigate(typeof(QuickPhraseSettingsPage));
                 break;
             case "About":
                 ContentFrame.Navigate(typeof(AboutPage));

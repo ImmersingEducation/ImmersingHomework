@@ -65,9 +65,9 @@
                         <fa:FASymbolIconSource Symbol="Tag"/>
                     </fa:FANavigationViewItem.IconSource>
                 </fa:FANavigationViewItem>
-                <fa:FANavigationViewItem Content="作业模板设置" Tag="HomeworkTemplate">
+                <fa:FANavigationViewItem Content="快捷短语设置" Tag="QuickPhrase">
                     <fa:FANavigationViewItem.IconSource>
-                        <fa:FASymbolIconSource Symbol="Code"/>
+                        <fa:FASymbolIconSource Symbol="Comment"/>
                     </fa:FANavigationViewItem.IconSource>
                 </fa:FANavigationViewItem>
                 <!-- <fa:FANavigationViewItem Content="一言设置" Tag="Hitokoto"> -->

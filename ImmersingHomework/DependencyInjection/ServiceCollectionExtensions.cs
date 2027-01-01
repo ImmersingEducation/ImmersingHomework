@@ -60,7 +60,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<MainViewSettingsPage>();
         services.AddTransient<SubjectSettingsPage>();
         services.AddTransient<TagSettingsPage>();
-        services.AddTransient<HomeworkTemplateSettingsPage>();
+        services.AddTransient<QuickPhraseSettingsPage>();
         services.AddTransient<AboutPage>();
         services.AddTransient<LinkageSettingsPage>();
         services.AddTransient<StorageSettingsPage>();

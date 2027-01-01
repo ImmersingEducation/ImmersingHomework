@@ -5,11 +5,11 @@
              xmlns:fa="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              MaxWidth="1024"
-             x:Class="ImmersingHomework.Views.SettingsPages.HomeworkTemplateSettingsPage">
+             x:Class="ImmersingHomework.Views.SettingsPages.QuickPhraseSettingsPage">
     <Grid RowDefinitions="Auto,*" RowSpacing="12" Margin="12,12,12,12">
         <StackPanel Grid.Row="0" Orientation="Vertical" Spacing="4">
-            <TextBlock Text="作业模板设置" FontSize="36" FontWeight="Bold"/>
-            <TextBlock Text="预设带参数的作业名称，新建作业时可一键套用。"
+            <TextBlock Text="快捷短语设置" FontSize="36" FontWeight="Bold"/>
+            <TextBlock Text="预设常用的作业短语，在作业内容输入框左侧点击即可插入到光标位置。"
                        FontSize="18"
                        TextWrapping="Wrap"/>
         </StackPanel>
@@ -23,10 +23,10 @@
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                         <Button Grid.Column="1"
                                 Classes="accent"
-                                Click="AddTemplateButton_OnClick">
+                                Click="AddPhraseButton_OnClick">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <fa:FASymbolIcon Symbol="Add" FontSize="14"/>
-                                <TextBlock Text="添加模板"/>
+                                <TextBlock Text="添加快捷短语"/>
                             </StackPanel>
                         </Button>
                     </Grid>
@@ -37,17 +37,17 @@
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="0,0,4,0">
-                        <StackPanel x:Name="HomeworkTemplatePanel"/>
+                        <StackPanel x:Name="QuickPhrasePanel"/>
                     </ScrollViewer>
                     <StackPanel x:Name="EmptyState"
                                 Classes="settingsEmptyState"
                                 IsVisible="False">
-                        <fa:FASymbolIcon Symbol="Code"
+                        <fa:FASymbolIcon Symbol="Comment"
                                          FontSize="32"
                                          HorizontalAlignment="Center"
                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                        <TextBlock Text="还没有作业模板" Classes="settingsEmptyTitle"/>
-                        <TextBlock Text="使用 [] 表示参数，例如：完成[]第[]页。点击上方「添加模板」开始。"
+                        <TextBlock Text="还没有快捷短语" Classes="settingsEmptyTitle"/>
+                        <TextBlock Text="点击上方「添加快捷短语」开始，添加后会显示在作业内容输入框左侧。"
                                    Classes="settingsEmptyHint"/>
                     </StackPanel>
                 </Grid>
