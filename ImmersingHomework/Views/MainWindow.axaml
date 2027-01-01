@@ -255,8 +255,11 @@
                                                 </Grid>
                                         </controls:AdvancedMaterialSurface>
                                 </StackPanel>
+                                <!-- 反弹窗拦截开启时，独立的原生 PopupRoot 会被外部拦截器当成新弹窗拦截。
+                                     改用主窗口内的覆盖层承载日历，不再创建单独的顶层窗口。 -->
                                 <Popup x:Name="CalendarPopup"
                                         Placement="Bottom"
+                                        ShouldUseOverlayLayer="True"
                                         IsLightDismissEnabled="True"
                                         HorizontalOffset="-10"
                                         VerticalOffset="-10"
