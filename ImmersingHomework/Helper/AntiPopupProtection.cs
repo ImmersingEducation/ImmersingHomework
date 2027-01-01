@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
@@ -86,6 +87,12 @@ public static class AntiPopupProtection
     private const long SuppressHealMilliseconds = 250;
 
     /// <summary>
+    /// 外部在这么短时间内反复关闭同一窗口时，说明拦截器在持续针对已经重开过的窗口。
+    /// 继续“关闭再重建”会让窗口不断消失又重新出现，因此后续关闭请求直接取消，避免闪烁。
+    /// </summary>
+    private const long CloseFlapWindowMilliseconds = 3000;
+
+    /// <summary>
     /// 窗口标题字符集与 ClassIslandHide 保持一致：字母、数字和常见符号，长度 8~31。
     /// </summary>
     private static readonly string TitleCharset = AntiPopupRandomString.TitleCharset;
@@ -97,6 +104,12 @@ public static class AntiPopupProtection
     private static bool _installed;
     private static volatile bool _allowClose;
     private static DispatcherTimer? _windowWatcher;
+
+    /// <summary>
+    /// 按窗口类型记录上一次外部关闭的时间。外部关闭后窗口会被销毁并重建，
+    /// 新实例的 <see cref="HardeningState"/> 是全新的，所以跨实例的连续关闭检测必须放在静态表里。
+    /// </summary>
+    private static readonly Dictionary<Type, long> LastExternalCloseTicks = new();
 
     /// <summary>
     /// 在创建任何窗口之前调用一次。档位只在启动时读取，运行中切换不会生效。
@@ -302,6 +315,25 @@ public static class AntiPopupProtection
         if (!window.IsVisible)
         {
             state.ReopenPending = false;
+            return;
+        }
+
+        var windowType = window.GetType();
+        var now = Environment.TickCount64;
+        var repeatedClose = LastExternalCloseTicks.TryGetValue(windowType, out var lastCloseTick) &&
+                            now - lastCloseTick <= CloseFlapWindowMilliseconds;
+        LastExternalCloseTicks[windowType] = now;
+
+        // 强力档下拦截器可能盯着重开后的新窗口反复关闭：每次真的销毁再重建会产生明显闪烁。
+        // 第一次关闭仍按原策略真正关闭并立刻重开，避免拦截器误以为窗口“关不掉”而升级；
+        // 但如果紧接着又被关闭，说明拦截器根本没有停止，此时直接取消关闭并换掉窗口标题，
+        // 让窗口保持显示。连续取消不会产生任何可见的隐藏 / 重建过程，也就不会闪烁。
+        if (_level >= AntiPopupLevel.Maximum && repeatedClose)
+        {
+            e.Cancel = true;
+            state.ReopenPending = false;
+            RefreshJunkTitle(window, state);
+            LogBlocked(state, "关闭");
             return;
         }
 
@@ -869,6 +901,9 @@ public static class AntiPopupProtection
 
                 if (!IsWindowVisible(hwnd))
                 {
+                    // 外部隐藏成功后，之前为程序主动隐藏保留的放行时间可能还没有过期，
+                    // 自愈时必须立刻清掉，否则紧接着的隐藏请求会再次被放行。
+                    state.AllowHideUntil = 0;
                     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                     healed = true;
                     LogBlocked(state, "隐藏");
@@ -927,7 +962,19 @@ public static class AntiPopupProtection
                 }
 
                 if (healed)
+                {
+                    // 自愈是通过原生 ShowWindow / EnableWindow 恢复的，不会触发 Avalonia 的
+                    // IsVisible 属性变化，因此这里要补一次身份刷新与保护重装：否则拦截器
+                    // 仍能按旧标题/旧样式再次认出刚恢复的窗口，形成“自愈 → 再拦截”的闪烁循环。
+                    RefreshJunkTitle(window, state);
+                    ApplyDisplayAffinity(hwnd);
+
+                    if (_level >= AntiPopupLevel.Maximum)
+                        ApplyToolWindowDisguise(window, state);
+
+                    state.SuppressHealUntil = now + SuppressHealMilliseconds;
                     Logger.Debug("反弹窗拦截：窗口自愈完成");
+                }
             }
             catch (Exception ex)
             {
