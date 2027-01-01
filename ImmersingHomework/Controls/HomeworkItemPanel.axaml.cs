@@ -56,6 +56,15 @@ public partial class HomeworkItemPanel : UserControl
         set => SetValue(IsFrozenProperty, value);
     }
 
+    public static readonly StyledProperty<bool> IsEditingProperty =
+        AvaloniaProperty.Register<HomeworkItemPanel, bool>(nameof(IsEditing), false);
+
+    public bool IsEditing
+    {
+        get => GetValue(IsEditingProperty);
+        set => SetValue(IsEditingProperty, value);
+    }
+
     public event Action<HomeworkItem>? EditRequested;
 
     public HomeworkItemPanel()
@@ -76,6 +85,10 @@ public partial class HomeworkItemPanel : UserControl
         else if (change.Property == IsFrozenProperty)
         {
             UpdateCursor();
+        }
+        else if (change.Property == IsEditingProperty)
+        {
+            EditingOutline.IsVisible = IsEditing;
         }
     }
 

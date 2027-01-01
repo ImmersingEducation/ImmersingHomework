@@ -15,6 +15,7 @@ public partial class SubjectHomeworkPanel : UserControl
     private readonly ILogger _logger = Log.ForContext<SubjectHomeworkPanel>();
     private bool _suppressRefresh;
     private bool _isDragModeEnabled;
+    private Guid? _editingItemId;
 
     public static readonly StyledProperty<string> SubjectProperty =
         AvaloniaProperty.Register<SubjectHomeworkPanel, string>(nameof(Subject));
@@ -109,6 +110,20 @@ public partial class SubjectHomeworkPanel : UserControl
         Refresh();
     }
 
+    /// <summary>
+    /// 设置正在编辑的作业项，其对应卡片显示强调色描边；传 <see langword="null"/> 表示没有卡片处于编辑状态。
+    /// </summary>
+    public void SetEditingItem(Guid? itemId)
+    {
+        _editingItemId = itemId;
+
+        foreach (var child in HomeworkItemPanels.Children)
+        {
+            if (child is HomeworkItemPanel itemPanel)
+                itemPanel.IsEditing = itemId.HasValue && itemPanel.HomeworkItem?.Id == itemId.Value;
+        }
+    }
+
     private void ApplyFrozenState()
     {
         foreach (var child in HomeworkItemPanels.Children)
@@ -160,7 +175,8 @@ public partial class SubjectHomeworkPanel : UserControl
                 {
                     HomeworkItem = item,
                     IsFrozen = IsFrozen,
-                    IsDragModeEnabled = IsDragModeEnabled
+                    IsDragModeEnabled = IsDragModeEnabled,
+                    IsEditing = _editingItemId.HasValue && item.Id == _editingItemId.Value
                 };
                 itemPanel.EditRequested += (homeworkItem) => EditRequested?.Invoke(homeworkItem);
                 HomeworkItemPanels.Children.Add(itemPanel);

@@ -6,16 +6,32 @@
              xmlns:controls="clr-namespace:ImmersingHomework.Controls"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="ImmersingHomework.Controls.HomeworkItemPanel"
-             HorizontalAlignment="Stretch" MinHeight="160">
+             HorizontalAlignment="Stretch" MinHeight="160"
+             ClipToBounds="False">
     <!-- 卡片内容必须可命中测试：材质表面本身不拦截点击，由内部 Panel 接收点击并打开编辑抽屉。
-         卡片自身不挂 PointerPressed，点击由 HomeworkPanel 统一识别为编辑还是拖拽。 -->
-    <controls:AdvancedMaterialSurface FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                      CornerRadius="24">
-        <Panel x:Name="CardBorder" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-            <StackPanel Orientation="Vertical" Margin="16" Spacing="8">
-                <TextBlock x:Name="ContentText" FontSize="24" TextWrapping="Wrap"/>
-                <WrapPanel x:Name="TagPanel" ItemSpacing="8" LineSpacing="4"/>
-            </StackPanel>
+         卡片自身不挂 PointerPressed，点击由 HomeworkPanel 统一识别为编辑还是拖拽。
+         阴影放在材质表面外层：材质表面会裁剪圆角，放在内层会被裁掉；
+         外层圆角与卡片保持一致，阴影轮廓才能贴合卡片边框。 -->
+    <Border CornerRadius="24"
+            Background="Transparent"
+            BoxShadow="0 4 16 0 #26000000">
+        <Panel>
+            <controls:AdvancedMaterialSurface FallbackBrush="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                              CornerRadius="24">
+                <Panel x:Name="CardBorder" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <StackPanel Orientation="Vertical" Margin="16" Spacing="8">
+                        <TextBlock x:Name="ContentText" FontSize="24" TextWrapping="Wrap"/>
+                        <WrapPanel x:Name="TagPanel" ItemSpacing="8" LineSpacing="4"/>
+                    </StackPanel>
+                </Panel>
+            </controls:AdvancedMaterialSurface>
+            <!-- 正在编辑的作业描边：叠在卡片最上层，圆角与卡片一致 -->
+            <Border x:Name="EditingOutline"
+                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                    BorderThickness="2"
+                    CornerRadius="24"
+                    IsVisible="False"
+                    IsHitTestVisible="False"/>
         </Panel>
-    </controls:AdvancedMaterialSurface>
+    </Border>
 </UserControl>

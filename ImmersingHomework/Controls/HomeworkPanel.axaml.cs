@@ -33,6 +33,11 @@ public partial class  HomeworkPanel : UserControl
     private readonly List<SubjectHomeworkPanel> _subjectPanels = [];
 
     /// <summary>
+    /// 正在编辑的作业项 ID；对应卡片显示强调色描边，null 表示没有卡片处于编辑状态。
+    /// </summary>
+    private Guid? _editingItemId;
+
+    /// <summary>
     /// 内容版本号。异步刷新开始时记录版本，加载完成后若版本已变化，
     /// 说明期间已经直接展示了快照或开始了更新的刷新，旧结果必须丢弃。
     /// </summary>
@@ -300,6 +305,16 @@ public partial class  HomeworkPanel : UserControl
     /// 用户点击了某个作业项，请求编辑该作业。由 <see cref="Views.MainWindow"/> 订阅并打开主抽屉。
     /// </summary>
     public event Action<HomeworkItem>? EditRequested;
+
+    /// <summary>
+    /// 设置正在编辑的作业项，对应卡片显示描边；刷新或重建面板后仍会保持该状态。
+    /// </summary>
+    public void SetEditingItem(Guid? itemId)
+    {
+        _editingItemId = itemId;
+        foreach (var panel in _subjectPanels)
+            panel.SetEditingItem(itemId);
+    }
 
     /// <summary>
     /// 作业内容滚动位置发生变化。主窗口用它同步高级材质背景的镂空区域。
@@ -592,6 +607,7 @@ public partial class  HomeworkPanel : UserControl
 
             var subjectPanel = new SubjectHomeworkPanel();
             subjectPanel.SetData(subject, subjectItems);
+            subjectPanel.SetEditingItem(_editingItemId);
             subjectPanel.EditRequested += OnEditRequested;
             subjectPanel.IsFrozen = IsFrozen;
             subjectPanel.IsDragModeEnabled = IsDragModeEnabled;

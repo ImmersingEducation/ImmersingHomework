@@ -3,7 +3,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="ImmersingHomework.Controls.SubjectHomeworkPanel">
+             x:Class="ImmersingHomework.Controls.SubjectHomeworkPanel"
+             ClipToBounds="False">
     <StackPanel Orientation="Vertical" Spacing="16" HorizontalAlignment="Stretch">
         <!-- 科目标题是拖拽模式下移动整个科目的命中区域。 -->
         <Border x:Name="SubjectHeader"

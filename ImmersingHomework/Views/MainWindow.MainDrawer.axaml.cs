@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         MainDrawerEditView.LoadHomework(homeworkItem, Date);
         MainDrawerScrollViewer.Offset = new Avalonia.Vector(0, 0);
         SetMainDrawerState(MainDrawerState.Opened);
+        HomeworkPanel.SetEditingItem(MainDrawerHomeworkItem?.Id);
     }
 
     /// <summary>
@@ -89,6 +90,10 @@ public partial class MainWindow : Window
         {
             HomeworkPanel.Refresh();
         }
+
+        // 新增作业保存后仍在抽屉中编辑新卡片，同步给重建后的卡片加上描边。
+        if (_mainDrawerState == MainDrawerState.Opened)
+            HomeworkPanel.SetEditingItem(item.Id);
 
         ShowSuccess(
             isNew ? "作业已添加" : "作业已修改",
@@ -137,6 +142,9 @@ public partial class MainWindow : Window
 
         _mainDrawerState = state;
         _logger.Debug("主抽屉状态切换为: {State}", state);
+
+        if (state == MainDrawerState.Closed)
+            HomeworkPanel.SetEditingItem(null);
 
         // 关闭时整层不参与命中测试，避免影响主界面
         MainDrawerRoot.IsHitTestVisible = state != MainDrawerState.Closed;
