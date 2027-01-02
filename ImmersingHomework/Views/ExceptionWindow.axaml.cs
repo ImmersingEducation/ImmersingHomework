@@ -28,6 +28,13 @@ public partial class ExceptionWindow : FAAppWindow
         OpenUrl(GitHubIssuesUrl);
     }
 
+    private void IgnoreButton_OnClick(object? sender, RoutedEventArgs e)
+    {
+        // 关闭异常窗口即视为忽略本次异常，应用保持运行；Closed 回调会清除处理中标记
+        _logger.Information("用户选择忽略异常");
+        Close();
+    }
+
     private void RestartButton_OnClick(object? sender, RoutedEventArgs e)
     {
         if (Application.Current is App app)

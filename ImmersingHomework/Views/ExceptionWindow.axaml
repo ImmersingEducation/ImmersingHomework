@@ -22,10 +22,11 @@
                          Background="Transparent"
                          HorizontalAlignment="Stretch"
                          VerticalAlignment="Stretch"/>
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
                         <Button Grid.Column="0" HorizontalAlignment="Stretch" Click="FeedbackButton_OnClick">向开发者反馈</Button>
-                        <Button Grid.Column="1" HorizontalAlignment="Stretch" Click="RestartButton_OnClick">重启软件</Button>
-                        <Button Grid.Column="2" HorizontalAlignment="Stretch" Click="ExitButton_OnClick">退出软件</Button>
+                        <Button Grid.Column="1" HorizontalAlignment="Stretch" Click="IgnoreButton_OnClick">忽略</Button>
+                        <Button Grid.Column="2" HorizontalAlignment="Stretch" Click="RestartButton_OnClick">重启软件</Button>
+                        <Button Grid.Column="3" HorizontalAlignment="Stretch" Click="ExitButton_OnClick">退出软件</Button>
                 </Grid>
         </StackPanel>
 </wnd:FAAppWindow>
