@@ -147,6 +147,9 @@ public class AppSettings
     /// <summary>主界面自动滚动的速度，单位为像素/秒。</summary>
     public ObservableProperty<int> MainViewAutoScrollSpeed { get; set; } = new(50);
 
+    /// <summary>是否为主界面启用淡色背景；关闭时使用默认背景色。</summary>
+    public ObservableProperty<bool> EnableMainViewTintedBackground { get; set; } = new(false);
+
     /// <summary>是否为主界面启用高级材质效果。</summary>
     public ObservableProperty<bool> EnableMainViewAdvancedMaterial { get; set; } = new(false);
 
@@ -280,6 +283,7 @@ public class AppSettings
         MainViewColumns.Value = Math.Clamp(loaded.MainViewColumns.Value, 1, 6);
         MainViewTitleText = loaded.MainViewTitleText;
         MainViewAutoScrollSpeed.Value = Math.Clamp(loaded.MainViewAutoScrollSpeed.Value, 10, 300);
+        EnableMainViewTintedBackground.Value = loaded.EnableMainViewTintedBackground.Value;
         EnableMainViewAdvancedMaterial.Value = loaded.EnableMainViewAdvancedMaterial.Value;
         HasMainViewBackgroundImage.Value = loaded.HasMainViewBackgroundImage.Value;
         MainViewBackgroundImageOpacity.Value = Math.Clamp(loaded.MainViewBackgroundImageOpacity.Value, 0, 1);
@@ -343,6 +347,7 @@ public class AppSettings
         Watch(MainViewColumns, ScheduleAutoSave);
         Watch(MainViewTitleText, ScheduleAutoSave);
         Watch(MainViewAutoScrollSpeed, ScheduleAutoSave);
+        Watch(EnableMainViewTintedBackground, ScheduleAutoSave);
         Watch(EnableMainViewAdvancedMaterial, ScheduleAutoSave);
         Watch(HasMainViewBackgroundImage, ScheduleAutoSave);
         Watch(MainViewBackgroundImageOpacity, ScheduleAutoSave);

@@ -154,6 +154,7 @@ public partial class MainWindow : Window
         {
             ActualThemeVariantChanged -= OnActualThemeVariantChanged;
             AppSettings.Instance.ThemeAccentColor.ValueChanged -= OnThemeAccentColorChanged;
+            AppSettings.Instance.EnableMainViewTintedBackground.ValueChanged -= OnTintedBackgroundSettingChanged;
             AppSettings.Instance.MainViewTitleText.ValueChanged -= UpdateTitleText;
             AppSettings.Instance.EnableMainViewAdvancedMaterial.ValueChanged -= OnAdvancedMaterialSettingChanged;
             AppSettings.Instance.HasMainViewBackgroundImage.ValueChanged -= OnBackgroundImageSettingChanged;
@@ -186,10 +187,14 @@ public partial class MainWindow : Window
     {
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
         AppSettings.Instance.ThemeAccentColor.ValueChanged += OnThemeAccentColorChanged;
+        AppSettings.Instance.EnableMainViewTintedBackground.ValueChanged += OnTintedBackgroundSettingChanged;
         UpdateMainViewThemeColors();
     }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e) =>
+        UpdateMainViewThemeColors();
+
+    private void OnTintedBackgroundSettingChanged(bool _) =>
         UpdateMainViewThemeColors();
 
     private void OnThemeAccentColorChanged(string? _)
@@ -201,6 +206,14 @@ public partial class MainWindow : Window
 
     private void UpdateMainViewThemeColors()
     {
+        if (!AppSettings.Instance.EnableMainViewTintedBackground.Value)
+        {
+            // 关闭淡色背景时移除窗口级覆盖，回退到应用主题的默认背景色。
+            Resources.Remove("ApplicationPageBackgroundThemeBrush");
+            Resources.Remove("CardBackgroundFillColorDefaultBrush");
+            return;
+        }
+
         var accent = ThemeAccentHelper.GetCurrentAccentColor() ?? Color.FromRgb(0x00, 0x78, 0xD4);
 
         Color pageColor;

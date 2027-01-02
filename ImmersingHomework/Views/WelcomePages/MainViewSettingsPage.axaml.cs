@@ -59,6 +59,7 @@ public partial class MainViewSettingsPage : UserControl
         AutoScrollSpeedSlider.Value = autoScrollSpeed;
         AutoScrollSpeedTextBlock.Text = $"{autoScrollSpeed} px/s";
 
+        TintedBackgroundSwitch.IsChecked = AppSettings.Instance.EnableMainViewTintedBackground.Value;
         AdvancedMaterialSwitch.IsChecked = AppSettings.Instance.EnableMainViewAdvancedMaterial.Value;
         RefreshBackgroundImageState();
     }
@@ -117,6 +118,15 @@ public partial class MainViewSettingsPage : UserControl
         {
             _isRefreshingMainViewMode = false;
         }
+    }
+
+    private void TintedBackgroundSwitch_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
+    {
+        if (TintedBackgroundSwitch.IsChecked is not { } isEnabled)
+            return;
+
+        _logger.Information("主界面淡色背景设置变更: {Value}", isEnabled);
+        AppSettings.Instance.EnableMainViewTintedBackground.Value = isEnabled;
     }
 
     private void AdvancedMaterialSwitch_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
