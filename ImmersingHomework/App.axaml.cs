@@ -74,6 +74,9 @@ public partial class App : Application
     {
         _logger.Information("应用框架初始化完成");
 
+        // 所有 Popup / Flyout 的出现与隐藏动画，需在创建任何窗口之前安装全局监听
+        PopupAnimations.Initialize();
+
         RegisterGlobalExceptionHandlers();
 
         // 按 Avalonia 官方推荐的方式构建依赖注入容器：集中注册、构造函数注入
