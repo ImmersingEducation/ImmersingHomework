@@ -55,6 +55,9 @@ public static class ServiceCollectionExtensions
         services.AddTransient<SettingsWindow>();
         services.AddTransient<HomeworkAssignmentRemindWindow>();
         services.AddTransient<AddHomeworkWindow>();
+#if DEBUG
+        services.AddTransient<DebugWindow>();
+#endif
 
         services.AddTransient<BasicSettingsPage>();
         services.AddTransient<MainViewSettingsPage>();

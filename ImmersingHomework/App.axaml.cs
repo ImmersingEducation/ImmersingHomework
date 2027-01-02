@@ -168,6 +168,11 @@ public partial class App : Application
             // 订阅设置变更事件
             SubscribeToUrlSchemaRegisteredChanges(platformService);
 
+#if DEBUG
+            // Debug 构建始终以 Debug 控制台作为主窗口，不论是否首次启动。
+            ShowDebugWindow();
+            SetupTrayIcon();
+#else
             if (!AppSettings.Instance.FirstLaunch)
             {
                 CreateMainWindows();
@@ -192,6 +197,7 @@ public partial class App : Application
                 _logger.Information("启动时自动检查更新");
                 _ = StartupUpdateCheckAsync(Services.GetRequiredService<IUpdateService>(), platformService);
             }
+#endif
 
             SetupUrlSchemeHandling();
         }
@@ -209,6 +215,10 @@ public partial class App : Application
         {
             await classIslandService.InitializeAsync();
 
+#if DEBUG
+            // Debug 构建启动后停留在 Debug 控制台，不自动唤起主界面。
+            return;
+#else
             if (AppSettings.Instance.FirstLaunch || IsDesktopResident) return;
             if (!AppSettings.Instance.EnableClassIslandIPCService.Value ||
                 !AppSettings.Instance.ShowHomeworkBeforeFirstClassNextDay.Value) return;
@@ -230,6 +240,7 @@ public partial class App : Application
                 _logger.Information("当前时间在第一节课前，显示主界面");
                 ShowMainWindow();
             });
+#endif
         }
         catch (Exception ex)
         {
@@ -269,7 +280,7 @@ public partial class App : Application
         HandleExceptionWithTeachingSecurity(e.Exception);
     }
 
-    private void HandleExceptionWithTeachingSecurity(Exception ex)
+    internal void HandleExceptionWithTeachingSecurity(Exception ex)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
@@ -282,6 +293,11 @@ public partial class App : Application
             return;
         _isHandlingFatalException = true;
 
+#if DEBUG
+        // Debug 构建统一显示异常窗口，方便在调试时查看异常与调用栈。
+        _logger.Fatal("未处理的异常（Debug 构建显示异常窗口）");
+        ShowExceptionWindow(ex);
+#else
         var mode = ReadTeachingSecurityMode();
 
         _logger.Fatal("未处理的异常，按教学安全模式 {Mode} 处理", mode);
@@ -298,6 +314,7 @@ public partial class App : Application
                 ShowExceptionWindow(ex);
                 break;
         }
+#endif
     }
 
     /// <summary>
@@ -382,7 +399,7 @@ public partial class App : Application
         }
     }
 
-    private void ShowWelcomeWindow(int initialStepIndex = 0)
+    private void ShowWelcomeWindow(int initialStepIndex = 0, bool setAsMainWindow = true)
     {
         if (_desktopLifetime is null)
             return;
@@ -392,10 +409,44 @@ public partial class App : Application
             window.CurrentStepIndex = initialStepIndex;
 
         _welcomeWindow = window;
-        _desktopLifetime.MainWindow = window;
-        AntiPopupProtection.RegisterReopenHandler(window, () => ShowWelcomeWindow(window.CurrentStepIndex));
+        if (setAsMainWindow)
+            _desktopLifetime.MainWindow = window;
+        window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        AntiPopupProtection.RegisterReopenHandler(window,
+            () => ShowWelcomeWindow(window.CurrentStepIndex, setAsMainWindow));
         window.Show();
     }
+
+    /// <summary>仅用于 Debug 控制台预览欢迎向导，不替换当前主窗口。</summary>
+    public void OpenWelcomeWindowPreview() => ShowWelcomeWindow(setAsMainWindow: false);
+
+#if DEBUG
+    private DebugWindow? _debugWindow;
+
+    private void ShowDebugWindow()
+    {
+        if (_desktopLifetime is null)
+            return;
+
+        var window = Services.GetRequiredService<DebugWindow>();
+        _debugWindow = window;
+        _desktopLifetime.MainWindow = window;
+        window.Closing += (_, e) =>
+        {
+            if (IsExiting(e.CloseReason))
+                return;
+
+            e.Cancel = true;
+            Dispatcher.UIThread.Post(ExitApplication);
+        };
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_debugWindow, window))
+                _debugWindow = null;
+        };
+        window.Show();
+    }
+#endif
 
     private void ShowInstanceAlreadyRunningWindow()
     {
@@ -571,7 +622,7 @@ public partial class App : Application
         }
     }
 
-    private void OpenSettingsWindow()
+    public void OpenSettingsWindow()
     {
         if (_settingsWindow == null)
         {
@@ -690,7 +741,7 @@ public partial class App : Application
     /// 创建主界面与浮窗。两者只在首次启动完成后建立；运行时若窗口被系统销毁，
     /// 再次打开前由 <see cref="ShowMainWindow"/> 重新创建。
     /// </summary>
-    private void CreateMainWindows()
+    private void CreateMainWindows(bool createFloatingWindow = true)
     {
         if (_desktopLifetime is null)
             return;
@@ -719,21 +770,40 @@ public partial class App : Application
             }
         }
 
-        var createdFloatingWindow = _floatingButtonWindow is null;
-        if (createdFloatingWindow)
-            CreateFloatingButtonWindow();
-
-        if (IsDesktopResident)
+        var createdFloatingWindow = false;
+        if (createFloatingWindow)
         {
-            // 桌面驻留模式启动时只显示主界面，浮窗仅在主界面最小化后显示。
-            _desktopLifetime.MainWindow = _mainWindow;
+            createdFloatingWindow = _floatingButtonWindow is null;
+            if (createdFloatingWindow)
+                CreateFloatingButtonWindow();
+        }
+
+        if (IsDesktopResident || !createFloatingWindow || _floatingButtonWindow is null)
+        {
+            // 桌面驻留模式启动时只显示主界面，浮窗仅在主界面最小化后显示；
+            // Debug 控制台启动主界面时也不创建浮窗，由浮窗按钮单独控制。
+            SetMainWindow(_mainWindow);
             return;
         }
 
         // 浮窗是真实的主窗口：常驻、不随主界面关闭，用户也关不掉。
-        _desktopLifetime.MainWindow = _floatingButtonWindow;
+        SetMainWindow(_floatingButtonWindow);
         if (createdFloatingWindow)
             _floatingButtonWindow?.ShowWithAnimation();
+    }
+
+    /// <summary>
+    /// 切换桌面生命周期的主窗口。Debug 构建停留在 Debug 控制台时，主界面与浮窗的
+    /// 创建和显示都不应顶替它成为主窗口。
+    /// </summary>
+    private void SetMainWindow(Window? window)
+    {
+#if DEBUG
+        if (_debugWindow is not null)
+            return;
+#endif
+        if (_desktopLifetime is not null)
+            _desktopLifetime.MainWindow = window;
     }
 
     private FloatingButtonWindow CreateFloatingButtonWindow()
@@ -757,7 +827,7 @@ public partial class App : Application
         window.Closing += FloatingButtonWindow_Closing;
         window.Closed += FloatingButtonWindow_Closed;
         AntiPopupProtection.RegisterReopenHandler(window, ReopenFloatingButtonWindow);
-        _desktopLifetime.MainWindow = window;
+        SetMainWindow(window);
         return window;
     }
 
@@ -877,11 +947,25 @@ public partial class App : Application
     /// </summary>
     public void ShowMainWindow()
     {
+        ShowMainWindowCore(null, createFloatingWindow: true);
+    }
+
+    /// <summary>打开主界面并切换到指定日期，供 Debug 控制台使用。不会顺带创建或显示浮窗。</summary>
+    public void ShowMainWindowForDate(DateOnly date)
+    {
+        ShowMainWindowCore(date, createFloatingWindow: false);
+    }
+
+    private void ShowMainWindowCore(DateOnly? date, bool createFloatingWindow)
+    {
         if (_desktopLifetime is null) return;
 
         if (_mainWindow is null)
-            CreateMainWindows();
+            CreateMainWindows(createFloatingWindow);
         if (_mainWindow is null) return;
+
+        if (date is { } targetDate)
+            _mainWindow.Date = targetDate;
 
         if (IsDesktopResident)
         {
@@ -932,6 +1016,16 @@ public partial class App : Application
         if (_floatingButtonWindow is null) return;
         AntiPopupProtection.AllowNextHide(_floatingButtonWindow);
         _floatingButtonWindow.HideWithAnimation();
+    }
+
+    /// <summary>供 Debug 控制台单独显示浮窗。</summary>
+    public void ShowFloatingButtonForDebug() => ShowFloatingButton();
+
+    /// <summary>供 Debug 控制台单独隐藏浮窗。</summary>
+    public void HideFloatingButtonForDebug()
+    {
+        if (_floatingButtonWindow is { IsVisible: true })
+            HideFloatingButton();
     }
 
     private async Task StartupUpdateCheckAsync(IUpdateService updateService, IPlatformService platformService)

@@ -1,0 +1,87 @@
+<wnd:FAAppWindow xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:wnd="clr-namespace:FluentAvalonia.UI.Windowing;assembly=FluentAvalonia"
+        mc:Ignorable="d" d:DesignWidth="680" d:DesignHeight="760"
+        x:Class="ImmersingHomework.Views.DebugWindow"
+        Title="方圆作业板 - Debug 控制台"
+        Icon="avares://ImmersingHomework/Assets/icon.png"
+        Width="680" Height="760"
+        MinWidth="520" MinHeight="480"
+        WindowStartupLocation="CenterScreen">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20" Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Debug 控制台" FontSize="24" FontWeight="Bold"/>
+                <TextBlock Text="仅 Debug 构建可见。用于快速打开各类窗口、构造测试数据与模拟异常。"
+                           FontSize="13" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                <TextBlock x:Name="StatusTextBlock"
+                           Text="就绪"
+                           FontSize="13" TextWrapping="Wrap"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+            </StackPanel>
+
+            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="日期与作业数据" FontSize="16" FontWeight="SemiBold"/>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <CalendarDatePicker x:Name="DatePicker" Width="200"/>
+                        <Button Content="今天" Click="UseToday_OnClick"/>
+                    </StackPanel>
+                    <WrapPanel Orientation="Horizontal">
+                        <Button Content="启动主界面（指定日期）" Margin="0,0,8,8" Click="LaunchMainWindow_OnClick"/>
+                        <Button Content="为指定日期构造测试作业" Margin="0,0,8,8" Click="GenerateTestHomework_OnClick"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="窗口预览" FontSize="16" FontWeight="SemiBold"/>
+                    <WrapPanel Orientation="Horizontal">
+                        <Button Content="设置窗口" Margin="0,0,8,8" Click="OpenSettings_OnClick"/>
+                        <Button Content="欢迎向导" Margin="0,0,8,8" Click="OpenWelcome_OnClick"/>
+                        <Button Content="多实例提示" Margin="0,0,8,8" Click="OpenMultiInstance_OnClick"/>
+                        <Button Content="作业布置提醒" Margin="0,0,8,8" Click="OpenRemind_OnClick"/>
+                        <Button Content="异常窗口" Margin="0,0,8,8" Click="OpenException_OnClick"/>
+                        <Button Content="显示浮窗" Margin="0,0,8,8" Click="ShowFloating_OnClick"/>
+                        <Button Content="隐藏浮窗" Margin="0,0,8,8" Click="HideFloating_OnClick"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="内存与 GC" FontSize="16" FontWeight="SemiBold"/>
+                    <WrapPanel Orientation="Horizontal">
+                        <Button Content="手动 GC" Margin="0,0,8,8" Click="ManualGc_OnClick"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="崩溃模拟" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="CrashModeTextBlock"
+                               FontSize="13" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <WrapPanel Orientation="Horizontal">
+                        <Button Content="UI 线程未处理异常" Margin="0,0,8,8" Click="CrashUiThread_OnClick"/>
+                        <Button Content="后台线程未处理异常" Margin="0,0,8,8" Click="CrashBackgroundThread_OnClick"/>
+                        <Button Content="未观察的任务异常" Margin="0,0,8,8" Click="CrashUnobservedTask_OnClick"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</wnd:FAAppWindow>
