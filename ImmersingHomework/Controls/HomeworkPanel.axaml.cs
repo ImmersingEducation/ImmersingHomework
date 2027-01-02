@@ -410,7 +410,7 @@ public partial class  HomeworkPanel : UserControl
         {
             _logger.Debug("日期改变: {Date}", Date);
             // 切换日期后，等新内容替换完成时播放一次入场动画。
-            _animateNextContent = true;
+            RequestEntranceAnimation();
             DateChanged?.Invoke(Date);
             // 依赖服务尚未注入时（如 XAML 预览）跳过加载，待 Initialize 注入后再补
             if (_storageService is not null)
@@ -531,9 +531,21 @@ public partial class  HomeworkPanel : UserControl
     public void Refresh(bool animateCards)
     {
         if (animateCards)
-            _animateNextContent = true;
+            RequestEntranceAnimation();
 
         _ = RefreshAsync(Date);
+    }
+
+    /// <summary>
+    /// 请求在下一次内容替换完成后播放入场动画。重新打开主界面或切换日期时，
+    /// 旧内容仍停在上一轮动画的最终位置；异步加载完成前先隐藏旧内容，
+    /// 避免它在入场动画开始前短暂显示在终点位置。
+    /// </summary>
+    private void RequestEntranceAnimation()
+    {
+        _animateNextContent = true;
+        HomeworkGrid.IsVisible = false;
+        NoHomeworkText.IsVisible = false;
     }
 
     public async Task RefreshAsync(DateOnly date)
